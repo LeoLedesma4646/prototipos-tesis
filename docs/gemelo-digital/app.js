@@ -207,10 +207,14 @@ function drawSignals() {
     const height = canvas.clientHeight;
     if (!width || !height) continue;
     const scale = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+    if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
     const ctx = canvas.getContext("2d");
-    ctx.scale(scale, scale);
+    ctx.setTransform(scale,0,0,scale,0,0);
+    ctx.clearRect(0,0,width,height);
+    ctx.setLineDash([]);
     ctx.strokeStyle = "#e0ebeb";
     ctx.beginPath();
     ctx.moveTo(0, height - 4);
@@ -396,6 +400,7 @@ async function startDemo() {
   $("history").open = true;
   write("mode", "Demostración · Datos sintéticos");
   write("source", "Motor del ventilador del secadero");
+  write("demo-legend", "Trazo continuo con interpolación entre lecturas simuladas. Trazo discontinuo para la referencia aprendida.");
   write("link-state", "Cargando reproducción…");
 
   try {
@@ -411,76 +416,117 @@ async function startDemo() {
     const reset = $("demo-reset");
     const slider = $("demo-hour");
     const downloads = document.querySelectorAll("[data-demo-csv]");
-    let hour = 0;
-    let timer = null;
+    let progress = 0, frame = null, previousFrame = null, lastPaint = -Infinity;
+    let lastHour = -1, lastAngle;
+    const fieldKeys = ["temp_c", "ambient_c", "vibration_mm_s", "current_a", "rpm"];
+    const mm = value => value.toLocaleString("es-PE", {minimumFractionDigits:2,maximumFractionDigits:2});
+    const lerp = (a,b,f) => Number.isFinite(a) && Number.isFinite(b) ? a + (b-a)*f : a;
 
-    function showHour() {
+    function between(a,b,f) {
+      if(!b || !f || a.regime!==b.regime || !a.continuous || !b.continuous)return a;
+      const row = {...a, ts:lerp(a.ts,b.ts,f), references:{...a.references}};
+      for(const key of fieldKeys) {
+        row[key]=lerp(a[key],b[key],f);
+        row.references[key]=lerp(a.references?.[key],b.references?.[key],f);
+      }
+      if(a.driver===b.driver && (a.health>=50)===(b.health>=50) && (a.score>=1)===(b.score>=1)) {
+        row.health=lerp(a.health,b.health,f);
+      }
+      if(a.forecast?.confirmed && b.forecast?.confirmed && a.forecast.driver===b.forecast.driver) {
+        row.forecast={...a.forecast};
+        for(const key of ["seconds","low_s","high_s"])row.forecast[key]=lerp(a.forecast[key],b.forecast[key],f);
+      }
+      return row;
+    }
+
+    function renderProgress() {
       const {run, model, readings, alerts, condition_forecasts: forecasts, initial_index: first} = byAngle.get(angle);
       demoStart = readings[first].ts;
+      const hour = Math.floor(progress);
       const index = first + hour;
-      const latest = readings[index];
-      const visibleAlerts = alerts.filter((alert) => alert.opened <= latest.ts)
-        .map((alert) => alert.closed > latest.ts ? {...alert, closed: null} : alert);
-      const visibleForecasts = forecasts.filter((forecast) => forecast.issued <= latest.ts)
-        .map((forecast) => forecast.settled > latest.ts ? {...forecast, outcome: null, settled: null, lead_s: null} : forecast);
-      state = {run, model, latest, readings: readings.slice(0, index + 1), alerts: visibleAlerts,
-        condition_forecasts: visibleForecasts};
-      slider.value = hour;
-      slider.setAttribute("aria-valuetext", "Hora " + hour + " de " + total);
-      for (const link of downloads) {
-        link.href = "/api/presentation/" + link.dataset.demoCsv + ".csv?hora=" + hour + "&angulo=" + angle;
-        link.dataset.demoHour = hour;
-        link.dataset.demoAngle = angle;
+      const reading = readings[index];
+      const changed = hour!==lastHour || angle!==lastAngle;
+      if(changed) {
+        const visibleAlerts = alerts.filter(alert => alert.opened <= reading.ts)
+          .map(alert => alert.closed > reading.ts ? {...alert, closed: null} : alert);
+        const visibleForecasts = forecasts.filter(forecast => forecast.issued <= reading.ts)
+          .map(forecast => forecast.settled > reading.ts ? {...forecast, outcome: null, settled: null, lead_s: null} : forecast);
+        state = {run, model, latest:reading, readings:[], alerts:visibleAlerts,condition_forecasts:visibleForecasts};
+        lastHour=hour;
+        lastAngle=angle;
+        for (const link of downloads) {
+          link.href = "/api/presentation/" + link.dataset.demoCsv + ".csv?hora=" + hour + "&angulo=" + angle;
+          link.dataset.demoHour = hour;
+          link.dataset.demoAngle = angle;
+        }
+        const reference = model.references[reading.regime]?.vibration;
+        if(reference)write("demo-threshold","Referencia "+mm(reference.center)+" mm/s · Umbral "+mm(reference.center+reference.limit)+" mm/s");
+        $("demo-fan-link").href = "ventilador.html?angulo=" + angle;
       }
-      const reference = model.references[latest.regime]?.vibration;
-      const mm = value => value.toLocaleString("es-PE", {minimumFractionDigits:2,maximumFractionDigits:2});
-      if (reference) write("demo-threshold", "Referencia " + mm(reference.center) + " mm/s · Umbral " + mm(reference.center + reference.limit) + " mm/s");
-      $("demo-fan-link").href = "ventilador.html?angulo=" + angle;
-      write("demo-clock", hour + " / " + total + " h");
-      write("demo-play", timer ? "Pausar" : "Reproducir");
-      write("link-state", timer ? "En reproducción" : hour === total ? "Reproducción completa" : hour ? "Pausada" : "Lista para reproducir");
-      $("link-state").dataset.tone = timer ? "good" : "neutral";
-      write("last-reading", "Lectura simulada · Hora " + hour);
+      const latest = between(reading,readings[index+1],progress-hour);
+      state.latest = latest;
+      state.readings = readings.slice(0,index+1);
+      if(latest!==reading)state.readings.push(latest);
+      slider.value = progress;
+      const clock = hour+":"+String(Math.min(59,Math.floor((progress-hour)*60))).padStart(2,"0");
+      slider.setAttribute("aria-valuetext","Hora simulada "+clock+" de "+total);
+      write("demo-clock",clock+" / "+total+" h");
+      write("demo-play",frame!==null?"Pausar":"Reproducir");
+      write("link-state",frame!==null?"En reproducción":progress===total?"Reproducción completa":progress?"Pausada":"Lista para reproducir");
+      $("link-state").dataset.tone = frame!==null ? "good" : "neutral";
+      write("last-reading","Marcha simulada · "+clock);
       renderIndicators(latest, true, false);
       renderSignals(true, false, !cards.size);
-      if ($("history").open) renderHistory();
+      if (changed && $("history").open) renderHistory();
     }
 
     function pause() {
-      window.clearInterval(timer);
-      timer = null;
+      if(frame!==null)window.cancelAnimationFrame(frame);
+      frame=null;
+      previousFrame=null;
     }
 
-    play.addEventListener("click", () => {
-      if (timer) {
+    function tick(now) {
+      if(previousFrame!==null)progress=Math.min(total,progress+Math.min(100,now-previousFrame)/1000);
+      previousFrame=now;
+      if(progress===total) {
         pause();
-      } else {
-        if (hour === total) hour = 0;
-        timer = window.setInterval(() => {
-          if (++hour === total) pause();
-          showHour();
-        }, 1000);
+        renderProgress();
+        return;
       }
-      showHour();
+      if(now-lastPaint>=45) {
+        renderProgress();
+        lastPaint=now;
+      }
+      frame=window.requestAnimationFrame(tick);
+    }
+    play.addEventListener("click", () => {
+      if(frame!==null)pause();
+      else {
+        if(progress===total)progress=0;
+        frame=window.requestAnimationFrame(tick);
+      }
+      renderProgress();
     });
     reset.addEventListener("click", () => {
       pause();
-      hour = 0;
-      showHour();
+      progress=0;
+      renderProgress();
     });
     slider.addEventListener("input", () => {
       pause();
-      hour = slider.valueAsNumber;
-      showHour();
+      progress=slider.valueAsNumber;
+      renderProgress();
     });
     angleSelect.addEventListener("change", () => {
       pause();
       angle = Number(angleSelect.value);
-      showHour();
+      renderProgress();
     });
     slider.max = total;
+    slider.step = "any";
     for (const control of [play, reset, slider, angleSelect]) control.disabled = false;
-    showHour();
+    renderProgress();
   } catch {
     write("link-state", "Reproducción sin cargar");
     message("Recarga esta pestaña para volver a intentar la reproducción.", "bad");

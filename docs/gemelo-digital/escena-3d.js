@@ -119,7 +119,7 @@ window.escena3D = (() => {
     const layer=depthLayer();
     initial={...initial,center,span,pan:[0,0]};
     let view={...initial}, geometry=scene(), pointer, width, height, hits=[], projected=[];
-    let panMode=false, scale=1, highlight="", isolate=false;
+    let panMode=false, scale=1, highlight="", isolate=false, selection="";
     let request=0;
     function render() {
       request=0;
@@ -165,9 +165,14 @@ window.escena3D = (() => {
       }
       for(const wire of geometry.wires.filter(w=>w.width<1&&visible(w))) drawWire(wire);
       const muted=[224,235,234];
+      const selectedTone=[255,199,91];
       const faces=geometry.faces.filter(visible).map(face=>({
         points:face.points.map(project),
-        color:prominent(face)?face.color:face.color.map((value,index)=>Math.round(.23*value+.77*muted[index])),
+        color:!prominent(face)
+          ? face.color.map((value,index)=>Math.round(.23*value+.77*muted[index]))
+          : selection&&face.target===selection
+            ? face.color.map((value,index)=>Math.round(.47*value+.53*selectedTone[index]))
+            : face.color,
         target:prominent(face)?face.target:"",
       }));
       projected=faces;
@@ -184,7 +189,8 @@ window.escena3D = (() => {
       hits=geometry.pins.filter(prominent).map(pin=>{
         const [x,y]=project(pin.point), r=pin.label?11:7;
         if(!pin.color)return {x,y,id:pin.id,radius:9};
-        ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=pin.color;ctx.fill();
+        const selected=selection&&pin.id===selection;
+        ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=selected?"#b06c16":pin.color;ctx.fill();
         ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
         if(pin.label) {
           ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(pin.label,x,y);
@@ -257,7 +263,7 @@ window.escena3D = (() => {
       if(event.type==='pointerup' && pointer.click && pointer.moved<4) {
         const rect=canvas.getBoundingClientRect();
         const id=pick(event.clientX-rect.left,event.clientY-rect.top);
-        if(id)onSelect(id);
+        onSelect(id);
       }
       pointer=undefined;canvas.classList.remove('dragging','panning');
     }
@@ -287,6 +293,7 @@ window.escena3D = (() => {
       show(next){geometry=next;schedule();},set,zoom,reset(){set(initial);},
       setPanMode(active){panMode=active;canvas.classList.toggle('pan-mode',active);},
       highlight(layer,alone){highlight=layer;isolate=alone;schedule();},
+      select(id){selection=id;schedule();},
     };
   }
 
@@ -333,5 +340,39 @@ window.escena3D = (() => {
     });
   }
 
-  return {scene,orbit,bindPan,bindFullscreen};
+  function bindInspector(view,canvas,close) {
+    const card=canvas.parentElement.querySelector(".scene-inspector");
+    const title=card.querySelector("[data-model]");
+    const purpose=card.querySelector("[data-purpose]");
+    const details=card.querySelector("[data-details]");
+    let previous="", animation;
+    card.querySelector("button").addEventListener("click",()=>{
+      close();
+      canvas.focus({preventScroll:true});
+    });
+    return {
+      show(id,model,role,description) {
+        const replay=previous!==id;
+        previous=id;
+        view.select(id);
+        title.textContent=model;
+        purpose.textContent=role;
+        details.textContent=description;
+        card.hidden=false;
+        if(replay&&card.closest(":fullscreen,.expanded-view")&&!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          animation?.cancel();
+          animation=card.animate([{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"translateY(0)"}],
+            {duration:155,easing:"ease-out"});
+        }
+      },
+      clear() {
+        previous="";
+        animation?.cancel();
+        view.select("");
+        card.hidden=true;
+      },
+    };
+  }
+
+  return {scene,orbit,bindPan,bindFullscreen,bindInspector};
 })();

@@ -7,9 +7,9 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=instalacion">
-  <script defer src="escena-3d.js?v=instalacion"></script>
-  <script defer src="ventilador-3d.js?v=instalacion"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=ficha-3d">
+  <script defer src="escena-3d.js?v=ficha-3d"></script>
+  <script defer src="ventilador-3d.js?v=ficha-3d"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -59,9 +59,19 @@
           </label>
           <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
         </div>
-        <canvas id="fan-canvas" class="model-canvas fan-canvas" tabindex="0" aria-label="Modelo 3D del ventilador con seis aspas dentro de una carcasa circular y el motor encima">
-          El ventilador tiene seis aspas, carcasa tubular y motor externo superior.
-        </canvas>
+        <div class="scene-stage">
+          <canvas id="fan-canvas" class="model-canvas fan-canvas" tabindex="0" aria-label="Modelo 3D del ventilador. Haz clic en una pieza para identificarla.">
+            El ventilador tiene seis aspas, carcasa tubular y motor externo superior.
+          </canvas>
+          <aside class="scene-inspector" aria-label="Ficha del elemento seleccionado" hidden>
+            <button type="button" class="button secondary inspector-dismiss" aria-label="Quitar selección">×</button>
+            <div role="status">
+              <p data-model></p>
+              <h3 data-purpose></h3>
+              <p data-details></p>
+            </div>
+          </aside>
+        </div>
         <div class="scene-selection" role="status">
           <strong id="fan-selection-title">Selecciona una pieza del ventilador</strong>
           <span id="fan-selection-detail"></span>

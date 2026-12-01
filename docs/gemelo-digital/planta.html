@@ -7,11 +7,11 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=instalacion">
-  <script defer src="escena-3d.js?v=instalacion"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=ficha-3d">
+  <script defer src="escena-3d.js?v=ficha-3d"></script>
   <script defer src="planta-equipos-3d.js?v=instalacion"></script>
   <script defer src="planta-cableado.js?v=instalacion"></script>
-  <script defer src="planta-3d.js?v=instalacion"></script>
+  <script defer src="planta-3d.js?v=ficha-3d"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -78,9 +78,19 @@
       </div>
       <p class="viewer-instructions">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
       <p id="thermal-reading" class="viewer-instructions thermal-reading" hidden></p>
-      <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar. Los elementos numerados también se pueden seleccionar con los botones bajo el modelo.">
-        La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
-      </canvas>
+      <div class="scene-stage">
+        <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
+          La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
+        </canvas>
+        <aside class="scene-inspector" aria-label="Ficha del elemento seleccionado" hidden>
+          <button type="button" class="button secondary inspector-dismiss" aria-label="Quitar selección">×</button>
+          <div role="status">
+            <p data-model></p>
+            <h3 data-purpose></h3>
+            <p data-details></p>
+          </div>
+        </aside>
+      </div>
       <div class="scene-selection" role="status">
         <strong id="plant-selection-title">Selecciona un equipo en el modelo</strong>
         <span id="plant-selection-detail"></span>

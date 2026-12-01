@@ -1,6 +1,6 @@
 "use strict";
 
-const {scene,orbit,bindPan,bindFullscreen}=window.escena3D;
+const {scene,orbit,bindPan,bindFullscreen,bindInspector}=window.escena3D;
 const canvas=document.getElementById("fan-canvas");
 const view=orbit(canvas,{
   initial:{yaw:.58,pitch:.18,zoom:1},
@@ -8,6 +8,8 @@ const view=orbit(canvas,{
   center:[0,.34,0],
   onSelect:identify,
 });
+const inspector=bindInspector(view,canvas,clearPart);
+let selectedPart="";
 
 // Puntos digitalizados de la p. 82: caudal [m³/h], presión estática [Pa] y potencia absorbida [W].
 const curves={
@@ -122,16 +124,25 @@ function fan(angle) {
 
 function identify(id) {
   const parts={
-    carcasa:["Carcasa del ventilador","Guía el caudal de aire y rodea el rodete."],
-    helice:["Hélice de seis aspas","La inclinación seleccionada cambia el punto de trabajo en el ensayo virtual."],
-    motor:["Motor eléctrico externo","Acciona el rodete. El lado de descarga de la hélice apunta al intercambiador en el corte de planta."],
-    pt100:["Pt100 superficial","Mide la temperatura de carcasa. Montaje de referencia, sujeto a verificación."],
-    vibracion:["Acelerómetro VVB001","Mide vibración en un apoyo rígido cerca del rodamiento. Montaje de referencia."],
+    carcasa:["Carcasa del ventilador","Guía el caudal de aire y rodea el rodete.","Sodeca HPX/SEC-63-4T-1.5 IE3"],
+    helice:["Hélice de seis aspas","La inclinación seleccionada cambia el punto de trabajo en el ensayo virtual.","Rodete axial Ø 630 mm"],
+    motor:["Motor eléctrico externo","Acciona el rodete. El lado de descarga de la hélice apunta al intercambiador en el corte de planta.","Motor trifásico IE3 · 1,10 kW"],
+    pt100:["Sensor de temperatura de carcasa","Mide la temperatura superficial del motor. El montaje se verifica en campo.","Omega SA1-RTD Pt100"],
+    vibracion:["Sensor de vibración","Mide vibración en un apoyo rígido cerca del rodamiento. El montaje se verifica en campo.","ifm VVB001"],
   };
-  if(!parts[id])return;
-  const [title,detail]=parts[id];
+  if(!parts[id]||id===selectedPart) {clearPart();return;}
+  const [title,detail,model]=parts[id];
+  selectedPart=id;
+  inspector.show(id,model,title,detail);
   document.getElementById("fan-selection-title").textContent=title;
   document.getElementById("fan-selection-detail").textContent=detail;
+}
+
+function clearPart() {
+  selectedPart="";
+  inspector.clear();
+  document.getElementById("fan-selection-title").textContent="Selecciona una pieza del ventilador";
+  document.getElementById("fan-selection-detail").textContent="";
 }
 
 const nominal=operatingPoint(20);
@@ -155,7 +166,7 @@ function show(angle) {
 
 document.querySelectorAll('input[name="pitch"]').forEach(input=>input.addEventListener("change",()=>show(Number(input.value))));
 document.getElementById("front").addEventListener("click",()=>view.set({yaw:0,pitch:0}));
-document.getElementById("reset").addEventListener("click",()=>view.reset());
+document.getElementById("reset").addEventListener("click",()=>{clearPart();view.reset();});
 document.getElementById("less").addEventListener("click",()=>view.zoom(1/1.18));
 document.getElementById("more").addEventListener("click",()=>view.zoom(1.18));
 bindPan(document.getElementById("pan"),view);
@@ -167,6 +178,7 @@ function applyLayer() {
   view.highlight(layer.value,isolate.checked);
 }
 layer.addEventListener("change",()=>{
+  clearPart();
   if(layer.value==="sensores"||layer.value==="motor") {
     view.set({center:[0,1.49,.20],span:[1.19,1.07],pan:[0,0],yaw:.27,pitch:.20,zoom:1});
   } else view.reset();

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10343a">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+  <title>DDMRP · Abastecimiento de harina</title>
+</head>
+<body>
+  <header class="bar">
+    <div class="shell navigation">
+      <a class="brand" href="#monitoreo"><span aria-hidden="true">D</span> Abastecimiento DDMRP</a>
+      <nav aria-label="Vistas"><a id="monitor-tab" href="#monitoreo">Monitoreo</a><a id="demo-tab" href="#demostracion">Demostración</a></nav>
+      <a class="navmeta" href="../" style="color:inherit">Ambas apps</a>
+    </div>
+  </header>
+  <main class="shell">
+    <header class="intro">
+      <div><p class="mode" id="mode"></p><h1>Buffer de harina P1</h1><p class="muted">Harina para spaghetti · planificación y reposición antes del cernido</p></div>
+      <div class="actions monitor-only"><span id="connection" class="connection">Datos de prueba</span><button id="sensor" type="button" hidden></button><button class="button" id="settings" type="button">Ajustar buffer</button></div>
+    </header>
+    <p id="message" class="message" role="status" hidden></p>
+    <section id="demo-controls" class="card playback" aria-label="Controles de demostración" hidden>
+      <div class="actions"><button id="play" class="button primary" type="button">Reproducir</button><button id="reset" class="button secondary" type="button">Reiniciar</button><button id="milestone" class="button secondary" type="button">Siguiente hito</button></div>
+      <label class="timeline">Mes simulado <output id="hour"></output><input id="seek" type="range" min="0" max="2880" value="0"><small id="playback-rate">8 h simuladas por segundo · 30 días en 90 segundos.</small></label>
+      <label class="scenario">Escenario
+        <select id="scenario"><option value="normal">Reposición normal</option><option value="delayed">Molino sin confirmar</option><option value="quality">Retención y pico de demanda</option></select>
+      </label>
+      <label class="speed">Velocidad
+        <select id="speed"><option value="4">4 h/s</option><option value="8" selected>8 h/s</option><option value="12">12 h/s</option></select>
+      </label>
+    </section>
+    <div class="alert-slot story-slot">
+      <section id="demo-story" class="demo-story" aria-label="Hito de la demostración" hidden><strong id="story-title"></strong><span id="story-text"></span><button id="jump-external" type="button" class="button secondary" hidden>Ver activación externa</button></section>
+    </div>
+    <div class="alert-slot supply-slot">
+      <section id="supply-alert" class="supply-alert" aria-labelledby="supply-title" hidden>
+        <div><h2 id="supply-title"></h2><p id="supply-message"></p></div>
+        <div><span id="supply-deadline-label"></span><strong id="supply-deadline"></strong></div>
+        <div><span>Cobertura de harina</span><strong id="supply-cover"></strong></div>
+      </section>
+    </div>
+    <section class="overview" aria-label="Estado del abastecimiento">
+      <article class="card buffer" id="stock-status">
+        <div class="title-row"><h2>Harina utilizable ahora</h2><span class="chip" id="stock-state"></span></div>
+        <div class="metric" id="stock-current"></div>
+        <div class="stock-gauge" id="stock-gauge" role="img">
+          <div class="stock-bands"><span id="stock-red"></span><span id="stock-yellow"></span><span id="stock-green"></span></div>
+          <i id="stock-marker"></i>
+        </div>
+        <div class="gauge-scale" aria-hidden="true"><span id="gauge-red-label">Rojo hasta <strong id="gauge-red-max"></strong></span><span id="gauge-yellow-label">Amarillo hasta <strong id="gauge-yellow-max"></strong></span><span id="gauge-green-label">Verde hasta <strong id="gauge-max"></strong></span></div>
+        <p class="stock-note" id="stock-note"></p>
+      </article>
+      <article class="card decision" id="decision-card">
+        <div class="title-row"><h2>Decisión de reposición</h2><span class="chip" id="signal"></span></div>
+        <div class="metric" id="quantity"></div><p class="muted decision-note" id="advice"></p>
+        <div class="actions inline-controls monitor-only"><button class="button primary" id="issue" type="button">Emitir orden interna</button><button class="button secondary" id="external" type="button" hidden>Confirmar compra externa</button></div>
+        <div class="decision-foot" id="cover"></div>
+        <p class="policy-preview" id="policy-preview"></p>
+        <details class="lead-times"><summary>Plazos y cobertura</summary><div id="lead-times"></div>
+          <div class="demo-only external-test"><label>Ruta externa <select id="external-time"><option value="36">Base</option><option value="48">Mayor variabilidad</option></select></label>
+          <label>Recepción <select id="external-handling"><option value="6">Sacos · 6 h</option><option value="3">Granel · 3 h</option></select></label></div>
+        </details>
+      </article>
+    </section>
+    <section class="section" aria-labelledby="silos-title">
+      <div class="title-row section-title"><div><h2 id="silos-title">Nivel de los silos</h2><p id="capacity" class="muted"></p></div><button id="edit-silos" class="button secondary monitor-only" type="button">Registrar inventario</button></div>
+      <div class="silos" id="silos"></div>
+    </section>
+    <div class="workspace section">
+      <section class="card trend" aria-labelledby="trend-title">
+        <div class="title-row"><h2 id="trend-title">Evolución de la harina utilizable</h2><p class="muted">Toneladas</p></div>
+        <canvas id="chart" role="img" aria-label="Evolución de la harina disponible para producir"></canvas>
+      </section>
+      <section class="card activity" aria-labelledby="activity-title"><div class="title-row"><h2 id="activity-title">Bitácora</h2><span id="clock" class="muted"></span></div><ul id="events"></ul></section>
+    </div>
+    <details class="card section operations" id="planning-details"><summary>Cálculo de planificación DDMRP</summary>
+      <p>Posición de flujo neto <strong id="pfn"></strong></p><p class="muted" id="equation"></p>
+      <p class="muted" id="plan-reference"></p>
+    </details>
+    <section class="card orders section" aria-labelledby="orders-title">
+      <div class="title-row order-heading"><div><h2 id="orders-title">Órdenes y recepción</h2><p class="muted">El plazo registrado va del pedido de cada ruta hasta la recepción completa liberada por Calidad.</p></div><div class="actions"><button class="button secondary" id="export" type="button">Exportar niveles</button><button class="button secondary" id="export-orders" type="button">Exportar órdenes</button></div></div>
+      <div class="table-scroll"><table><thead><tr><th>Orden</th><th>Origen</th><th>Pedido</th><th>Confirmado</th><th>Recibido</th><th>Estado</th><th>Llegada estimada (ETA)</th><th>Reposición registrada</th><th aria-label="Acción"></th></tr></thead><tbody id="orders"></tbody></table></div>
+      <div class="order-stats" id="order-stats" aria-label="Estadísticas de plazos por ruta"></div>
+    </section>
+    <details class="card section operations monitor-only"><summary>Operación y reglas del buffer</summary><p id="parameters" class="muted"></p><p id="test-clock" class="muted" hidden></p><div class="actions"><button class="button secondary" id="next-hour" type="button">Simular 1 h de consumo</button><button class="button secondary" id="sales" type="button">Autorizar reasignación</button></div></details>
+    <details class="card section operations"><summary>Versión web</summary><p class="muted">La demostración usa datos sintéticos. El monitoreo admite registro manual en este navegador. La conexión con los sensores requiere el servidor local.</p></details>
+    <footer>Prototipo de la propuesta PC1 de tesis · Datos locales</footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form id="dialog-form"><div class="title-row"><h2 id="dialog-title"></h2><button type="button" class="dismiss" id="close-dialog" aria-label="Cerrar">×</button></div>
+      <div id="form-content"></div><p id="form-error" class="form-error" role="alert" hidden></p>
+      <div class="actions dialog-actions"><button class="button secondary" id="cancel-dialog" type="button">Cancelar</button><button class="button primary" id="submit-dialog" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

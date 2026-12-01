@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10343a">
+  <title>Gemelo digital del ventilador</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="twin-browser.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="shell bar-inner">
+      <a href="../" class="brand"><span class="brand-symbol" aria-hidden="true">M</span>Gemelo digital</a>
+      <nav class="view-nav" aria-label="Vistas del gemelo digital">
+        <a id="monitor-tab" href="?vista=monitoreo" aria-current="page">Monitoreo</a>
+        <a id="demo-tab" href="./" target="_blank" rel="noopener">Demostración</a>
+      </nav>
+      <div id="session-actions" class="actions">
+        <label class="sr-only" for="session">Sesión</label>
+        <select id="session" disabled></select>
+        <button id="new-session" class="button light" type="button" disabled>Nueva sesión</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p id="mode" class="mode">Banco ESP32</p>
+        <h1 id="title">Motor del ventilador</h1>
+        <p id="source" class="muted">Abriendo el gemelo en el navegador…</p>
+      </div>
+      <div class="actions">
+        <span id="link-state" class="connection" data-tone="neutral">Sin conexión</span>
+        <button id="connect" class="button primary" type="button" disabled>Conectar ESP32</button>
+      </div>
+    </section>
+    <p id="message" role="status" class="message" hidden></p>
+    <noscript>Activa JavaScript en Chrome o Edge para abrir el tablero.</noscript>
+
+    <section id="demo-controls" class="card playback" aria-label="Reproducción de la demostración" hidden>
+      <div class="actions">
+        <button id="demo-play" class="button primary" type="button" disabled>Reproducir</button>
+        <button id="demo-reset" class="button secondary" type="button" disabled>Reiniciar</button>
+      </div>
+      <div class="play-timeline">
+        <label for="demo-hour">Hora de marcha simulada</label>
+        <output id="demo-clock" for="demo-hour">0</output>
+        <input id="demo-hour" type="range" min="0" max="1" value="0" disabled>
+        <p class="muted">1 s de reproducción equivale a 1 h de marcha.</p>
+      </div>
+    </section>
+
+    <div class="indicators">
+      <section class="card health" aria-labelledby="health-heading">
+        <h2 id="health-heading">Salud del motor</h2>
+        <div class="gauge" id="gauge" data-tone="neutral" role="img" aria-label="Salud sin estimar">
+          <svg viewBox="0 0 224 124" aria-hidden="true">
+            <path class="gauge-track" d="M 15 110 A 97 97 0 0 1 209 110" pathLength="100"/>
+            <path id="gauge-fill" class="gauge-fill" d="M 15 110 A 97 97 0 0 1 209 110" pathLength="100" stroke-dasharray="0 100"/>
+          </svg>
+          <div class="gauge-value" aria-hidden="true"><strong id="health-value">—</strong><span>/ 100</span></div>
+          <span class="gauge-start" aria-hidden="true">0</span><span class="gauge-end" aria-hidden="true">100</span>
+        </div>
+        <p id="health-state" class="indicator-state">Sin referencia</p>
+        <p id="health-detail" class="muted detail">Conecta el ESP32 y registra un tramo sano.</p>
+      </section>
+
+      <section class="card eta" id="eta" data-tone="neutral" aria-labelledby="eta-heading">
+        <h2 id="eta-heading">Tiempo hasta el umbral</h2>
+        <div class="eta-readout"><strong id="eta-value">—</strong><span id="eta-unit"></span></div>
+        <p id="eta-state" class="indicator-state">Sin estimación</p>
+        <p id="eta-detail" class="muted detail">Se calcula cuando una señal muestra una tendencia sostenida.</p>
+      </section>
+    </div>
+
+    <section class="signal-section" aria-labelledby="signals-heading">
+      <div class="section-heading">
+        <h2 id="signals-heading">Señales</h2>
+        <p id="last-reading" class="muted">Esperando lecturas</p>
+      </div>
+      <div id="signals" class="signals"></div>
+      <p id="demo-legend" class="muted chart-legend" hidden>Trazo continuo: lectura simulada. Trazo discontinuo: referencia aprendida.</p>
+      <template id="signal-card">
+        <article class="card signal">
+          <h3></h3>
+          <p class="reading"><strong>—</strong> <span></span></p>
+          <canvas role="img"></canvas>
+          <p class="reference muted"></p>
+          <p class="signal-quality"></p>
+        </article>
+      </template>
+    </section>
+
+    <section id="training-setup" class="card setup" aria-labelledby="train-heading">
+      <div class="section-heading">
+        <h2 id="train-heading">Referencia de operación sana</h2>
+        <a id="model-download" href="#" data-monitor-download="/api/export/modelo" hidden>Modelo JSON</a>
+      </div>
+      <p id="train-note" class="muted">Para el banco, espera la estabilización del ventilador a velocidad fija.</p>
+      <form id="train-form" hidden>
+        <div id="bench-progress" class="progress-row">
+          <progress id="progress" value="0" max="36" aria-label="Lecturas consecutivas con las cuatro señales"></progress>
+          <span id="training-count">0 / 36</span>
+        </div>
+        <div id="plant-training" hidden>
+          <div class="fields">
+            <label>Inicio sano <input type="datetime-local" id="healthy-from" step="1" required></label>
+            <label>Fin sano <input type="datetime-local" id="healthy-to" step="1" required></label>
+          </div>
+          <details class="limits">
+            <summary>Límites acordados con Mantenimiento</summary>
+            <p class="muted">Indica la desviación máxima desde la referencia. Si dejas el campo vacío, el modelo calcula un umbral de condición.</p>
+            <div id="limit-fields" class="fields"></div>
+          </details>
+        </div>
+        <div class="training-actions">
+          <label class="check"><input id="healthy" type="checkbox"> Confirmo que el tramo corresponde a operación sana</label>
+          <div class="actions">
+            <button id="train" class="button primary" type="submit" disabled>Entrenar</button>
+            <button id="train-quick" class="button secondary" type="submit" disabled hidden>Entrenar rápido</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <details id="plant-input" class="card accordion" hidden>
+      <summary>Entrada de datos de planta</summary>
+      <div class="accordion-body">
+        <p id="plant-config" class="muted"></p>
+        <form id="import-form" class="import">
+          <label>Lecturas de M302 en CSV <input id="plant-file" type="file" accept=".csv,text/csv" required></label>
+          <button id="import-button" class="button secondary" type="submit">Importar</button>
+          <a href="#" data-monitor-download="/api/plant/template">Descargar plantilla</a>
+        </form>
+        <details class="limits">
+          <summary>Formato para adquisición en vivo</summary>
+          <p class="muted">Envía a esta ruta desde el equipo que ejecuta el tablero. Sustituye los valores por lecturas de M302.</p>
+          <pre id="endpoint"></pre>
+          <pre id="plant-example"></pre>
+        </details>
+      </div>
+    </details>
+
+    <details class="card accordion" id="history">
+      <summary>Historial y exportación</summary>
+      <div class="accordion-body">
+        <div id="monitor-downloads" class="actions downloads">
+          <a class="button secondary" href="#" data-monitor-download="/api/export/telemetria">Lecturas CSV</a>
+          <a class="button secondary" href="#" data-monitor-download="/api/export/alertas">Alertas CSV</a>
+          <a class="button secondary" href="#" data-monitor-download="/api/export/pronosticos">Preavisos CSV</a>
+        </div>
+        <div id="demo-downloads" class="actions downloads" hidden>
+          <a class="button secondary" data-demo-csv="lecturas" href="#history">Lecturas CSV</a>
+          <a class="button secondary" data-demo-csv="alertas" href="#history">Alertas CSV</a>
+          <a class="button secondary" data-demo-csv="preavisos" href="#history">Preavisos CSV</a>
+          <p class="muted">Los CSV incluyen lo reproducido hasta la hora seleccionada.</p>
+        </div>
+        <div id="records"></div>
+      </div>
+    </details>
+  </main>
+
+  <dialog id="session-dialog" aria-labelledby="session-title">
+    <form id="session-form">
+      <div class="section-heading"><h2 id="session-title">Nueva sesión</h2><button type="button" class="button quiet" data-close="session-dialog" aria-label="Cerrar">×</button></div>
+      <label>Origen <select id="session-mode"><option value="bench">Banco ESP32</option><option value="plant">M302 en planta</option></select></label>
+      <p id="session-note" class="muted">Usa el firmware de cuatro señales del ESP32.</p>
+      <div id="plant-options" hidden>
+        <div class="fields">
+          <label>Nombre <input id="plant-name" maxlength="60" value="M302 en planta"></label>
+          <label>Intervalo entre lecturas (s) <input id="plant-period" type="number" min="2" max="3600" value="60"></label>
+        </div>
+        <fieldset>
+          <legend>Señales a evaluar</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="channel" value="temp" checked> Temperatura</label>
+            <label class="check"><input type="checkbox" name="channel" value="vibration" checked> Vibración</label>
+            <label class="check"><input type="checkbox" name="channel" value="current" checked> Corriente</label>
+            <label class="check"><input type="checkbox" name="channel" value="rpm" checked> RPM</label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="plant-ambient"> Ajustar la temperatura por aire de la cámara</label>
+        <div class="fields horizon-fields">
+          <label>Horizonte máximo (h de marcha) <input id="plant-horizon" type="number" min="1" max="240" step=".25" value="72"></label>
+          <label>Margen para intervenir (h de marcha) <input id="plant-review" type="number" min=".25" step=".25" value="24"></label>
+        </div>
+      </div>
+      <p id="session-error" class="form-error" role="status" hidden></p>
+      <button id="create-session" class="button primary" type="submit">Crear sesión</button>
+    </form>
+  </dialog>
+
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <form id="review-form">
+      <div class="section-heading"><h2 id="review-title">Registrar hallazgo</h2><button type="button" class="button quiet" data-close="review-dialog" aria-label="Cerrar">×</button></div>
+      <label id="verdict-field">Resultado <select id="verdict"><option value="confirmed">Confirmado</option><option value="discarded">Descartado</option></select></label>
+      <label>Orden de trabajo <input id="work-order" maxlength="60"></label>
+      <label>Hallazgo <textarea id="review-note" maxlength="400" rows="3"></textarea></label>
+      <p id="review-error" class="form-error" role="status" hidden></p>
+      <button id="save-review" class="button primary" type="submit">Guardar</button>
+    </form>
+  </dialog>
+</body>
+</html>

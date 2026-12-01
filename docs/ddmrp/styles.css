@@ -70,3 +70,8 @@ body:not(.demo) .demo-only{display:none!important}
   .demo .buffer{min-block-size:15.5rem}
   .demo .decision:not(:has(.lead-times[open])){min-block-size:20.5rem}
 }
+.trend-legend{display:flex;flex-wrap:wrap;gap:.32rem .95rem;list-style:none;margin:.12rem 0 0;padding:0 .25rem;font-size:.76rem;color:var(--muted)}
+.trend-legend li{display:flex;align-items:center;gap:.35rem}
+.trend-legend li::before{content:"";width:1.13rem;border-top:2px solid #08767b}
+.trend-legend li:nth-child(2)::before{border-top:2px dashed #ad3841}
+.trend-legend li:nth-child(3)::before{border-top:2px dashed #9c6811}

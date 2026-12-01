@@ -194,7 +194,11 @@
     const stride = Math.max(1,Math.ceil(history.length / 650));
     const rows = history.length ? history.filter((_,i)=>i%stride===0 || i===history.length-1) : [{hour:s.hour,stock:v.stock}];
     const left=38, right=width-13, top=12, bottom=height-29;
-    const upper = Math.max(v.capacity,v.stock,1,...history.map(x=>x.stock));
+    const thresholds=[
+      {kg:v.zones.red,color:'#ad3841',label:'Umbral rojo',id:'chart-red'},
+      {kg:v.zones.yellow,color:'#9c6811',label:'Umbral amarillo',id:'chart-yellow'},
+    ];
+    const upper = Math.max(v.capacity,v.stock,v.zones.yellow,1,...history.map(x=>x.stock));
     const start=rows[0].hour, end=demo?core.demoHours:Math.max(start+1, rows.at(-1).hour);
     const telemetry = rows.some(r=>r.timestamp);
     const x=(t,i)=>left+(telemetry ? i/Math.max(1,rows.length-1) : (t-start)/(end-start))*(right-left);
@@ -205,6 +209,16 @@
       ctx.strokeStyle='#e0ebeb';ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
       ctx.fillStyle='#50666a';ctx.textAlign='right';ctx.fillText(Math.round(kg/1000),left-7,yy);
     }
+    ctx.lineWidth=1.5;
+    ctx.setLineDash([5,4]);
+    for(const threshold of thresholds) {
+      const yy=y(threshold.kg);
+      const label=`${threshold.label} · ${mass(threshold.kg)}`;
+      if(get(threshold.id).textContent!==label)get(threshold.id).textContent=label;
+      ctx.strokeStyle=threshold.color;
+      ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
+    }
+    ctx.setLineDash([]);
     ctx.strokeStyle='#08767b';ctx.lineWidth=2.5;
     ctx.beginPath();rows.forEach((r,i)=>i?ctx.lineTo(x(r.hour,i),y(r.stock)):ctx.moveTo(x(r.hour,i),y(r.stock)));ctx.stroke();
     const last=rows.at(-1);

@@ -392,25 +392,31 @@ async function startDemo() {
   $("demo-tab").setAttribute("aria-current", "page");
   $("demo-tab").removeAttribute("target");
   for (const id of ["session-actions", "connect", "training-setup", "monitor-downloads"]) $(id).hidden = true;
-  for (const id of ["demo-controls", "demo-downloads", "demo-legend"]) $(id).hidden = false;
+  for (const id of ["demo-controls", "demo-downloads", "demo-legend", "demo-pitch"]) $(id).hidden = false;
   $("history").open = true;
   write("mode", "Demostración · Datos sintéticos");
   write("source", "Motor del ventilador del secadero");
   write("link-state", "Cargando reproducción…");
 
   try {
-    const series = await request("/api/presentation");
-    const {run, model, readings, alerts, condition_forecasts: forecasts, initial_index: first} = series;
-    const total = readings.length - 1 - first;
+    const scenarios = [14, 20, 26];
+    const entries = await Promise.all(scenarios.map(angle => request("/api/presentation?angulo=" + angle)));
+    const byAngle = new Map(entries.map(entry => [entry.angle, entry]));
+    const angleSelect = $("demo-angle");
+    const requestedAngle = Number(new URLSearchParams(location.search).get("angulo"));
+    let angle = byAngle.has(requestedAngle) ? requestedAngle : 20;
+    angleSelect.value = angle;
+    const total = byAngle.get(angle).readings.length - 1 - byAngle.get(angle).initial_index;
     const play = $("demo-play");
     const reset = $("demo-reset");
     const slider = $("demo-hour");
     const downloads = document.querySelectorAll("[data-demo-csv]");
     let hour = 0;
     let timer = null;
-    demoStart = readings[first].ts;
 
     function showHour() {
+      const {run, model, readings, alerts, condition_forecasts: forecasts, initial_index: first} = byAngle.get(angle);
+      demoStart = readings[first].ts;
       const index = first + hour;
       const latest = readings[index];
       const visibleAlerts = alerts.filter((alert) => alert.opened <= latest.ts)
@@ -421,7 +427,15 @@ async function startDemo() {
         condition_forecasts: visibleForecasts};
       slider.value = hour;
       slider.setAttribute("aria-valuetext", "Hora " + hour + " de " + total);
-      for (const link of downloads) link.dataset.demoHour = hour;
+      for (const link of downloads) {
+        link.href = "/api/presentation/" + link.dataset.demoCsv + ".csv?hora=" + hour + "&angulo=" + angle;
+        link.dataset.demoHour = hour;
+        link.dataset.demoAngle = angle;
+      }
+      const reference = model.references[latest.regime]?.vibration;
+      const mm = value => value.toLocaleString("es-PE", {minimumFractionDigits:2,maximumFractionDigits:2});
+      if (reference) write("demo-threshold", "Referencia " + mm(reference.center) + " mm/s · Umbral " + mm(reference.center + reference.limit) + " mm/s");
+      $("demo-fan-link").href = "ventilador.html?angulo=" + angle;
       write("demo-clock", hour + " / " + total + " h");
       write("demo-play", timer ? "Pausar" : "Reproducir");
       write("link-state", timer ? "En reproducción" : hour === total ? "Reproducción completa" : hour ? "Pausada" : "Lista para reproducir");
@@ -459,8 +473,13 @@ async function startDemo() {
       hour = slider.valueAsNumber;
       showHour();
     });
+    angleSelect.addEventListener("change", () => {
+      pause();
+      angle = Number(angleSelect.value);
+      showHour();
+    });
     slider.max = total;
-    for (const control of [play, reset, slider]) control.disabled = false;
+    for (const control of [play, reset, slider, angleSelect]) control.disabled = false;
     showHour();
   } catch {
     write("link-state", "Reproducción sin cargar");

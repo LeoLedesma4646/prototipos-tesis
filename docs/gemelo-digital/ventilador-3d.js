@@ -6,6 +6,7 @@ const view=orbit(canvas,{
   initial:{yaw:.58,pitch:.18,zoom:1},
   span:[3.5,3.55],
   center:[0,.34,0],
+  onSelect:identify,
 });
 
 // Puntos digitalizados de la p. 82: caudal [m³/h], presión estática [Pa] y potencia absorbida [W].
@@ -103,7 +104,34 @@ function fan(angle) {
     model.box([.06,1.774,-.24],[.29,.16,.25],motor);
     model.box([.06,1.86,-.24],[.31,.032,.27],"#99a79a");
   });
+  model.mark("sensores",()=>{
+    const temp=[-.18,1.664,.035], accel=[.096,1.435,.257];
+    model.identify("pt100",()=>model.box(temp,[.079,.009,.060],"#e5b064"));
+    model.identify("vibracion",()=>model.ring(accel,
+      [[0,.035],[.032,.035],[.168,.035],[.195,.026],[.202,0]],"#8aa7b2",16));
+    if(layer.value==="sensores") {
+      const tempPin=[-.32,1.79,.075], accelPin=[.20,1.44,.50];
+      model.path([temp,tempPin],"#0b7584",1.2);
+      model.path([accel,accelPin],"#0b7584",1.2);
+      model.pin(tempPin,"pt100","1","#0b7584");
+      model.pin(accelPin,"vibracion","2","#0b7584");
+    }
+  });
   return model;
+}
+
+function identify(id) {
+  const parts={
+    carcasa:["Carcasa del ventilador","Guía el caudal de aire y rodea el rodete."],
+    helice:["Hélice de seis aspas","La inclinación seleccionada cambia el punto de trabajo en el ensayo virtual."],
+    motor:["Motor eléctrico externo","Acciona el rodete. El lado de descarga de la hélice apunta al intercambiador en el corte de planta."],
+    pt100:["Pt100 superficial","Mide la temperatura de carcasa. Montaje de referencia, sujeto a verificación."],
+    vibracion:["Acelerómetro VVB001","Mide vibración en un apoyo rígido cerca del rodamiento. Montaje de referencia."],
+  };
+  if(!parts[id])return;
+  const [title,detail]=parts[id];
+  document.getElementById("fan-selection-title").textContent=title;
+  document.getElementById("fan-selection-detail").textContent=detail;
 }
 
 const nominal=operatingPoint(20);
@@ -118,6 +146,11 @@ function show(angle) {
   document.getElementById("pitch-note").textContent=angle===20
     ? "Configuración nominal del homólogo. Selecciona otro ángulo para comparar."
     : `Frente a 20°: ${percent.format(point.flow/nominal.flow-1)} de caudal y ${percent.format(point.power/nominal.power-1)} de potencia absorbida.${motorCheck}`;
+  for(const id of ["blade-demo-link","pitch-run-link"]) {
+    const link=document.getElementById(id), url=new URL(link.href);
+    url.searchParams.set("angulo",angle);
+    link.href=url.href;
+  }
 }
 
 document.querySelectorAll('input[name="pitch"]').forEach(input=>input.addEventListener("change",()=>show(Number(input.value))));
@@ -133,7 +166,15 @@ function applyLayer() {
   document.getElementById("fan-isolate-control").hidden=!layer.value;
   view.highlight(layer.value,isolate.checked);
 }
-layer.addEventListener("change",applyLayer);
+layer.addEventListener("change",()=>{
+  if(layer.value==="sensores"||layer.value==="motor") {
+    view.set({center:[0,1.49,.20],span:[1.19,1.07],pan:[0,0],yaw:.27,pitch:.20,zoom:1});
+  } else view.reset();
+  applyLayer();
+  show(Number(document.querySelector('input[name="pitch"]:checked').value));
+});
 isolate.addEventListener("change",applyLayer);
 applyLayer();
+const requested=document.querySelector(`input[name="pitch"][value="${Number(new URLSearchParams(location.search).get("angulo"))}"]`);
+if(requested)requested.checked=true;
 show(Number(document.querySelector('input[name="pitch"]:checked').value));

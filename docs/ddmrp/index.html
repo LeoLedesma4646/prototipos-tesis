@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10343a">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=umbrales">
   <script defer src="model.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=umbrales"></script>
   <title>DDMRP · Abastecimiento de harina</title>
 </head>
 <body>
@@ -74,7 +74,12 @@
     <div class="workspace section">
       <section class="card trend" aria-labelledby="trend-title">
         <div class="title-row"><h2 id="trend-title">Evolución de la harina utilizable</h2><p class="muted">Toneladas</p></div>
-        <canvas id="chart" role="img" aria-label="Evolución de la harina disponible para producir"></canvas>
+        <canvas id="chart" role="img" aria-label="Evolución de la harina disponible para producir y umbrales del buffer" aria-describedby="chart-legend"></canvas>
+        <ul class="trend-legend" id="chart-legend">
+          <li>Harina utilizable</li>
+          <li><span id="chart-red">Umbral rojo</span></li>
+          <li><span id="chart-yellow">Umbral amarillo</span></li>
+        </ul>
       </section>
       <section class="card activity" aria-labelledby="activity-title"><div class="title-row"><h2 id="activity-title">Bitácora</h2><span id="clock" class="muted"></span></div><ul id="events"></ul></section>
     </div>

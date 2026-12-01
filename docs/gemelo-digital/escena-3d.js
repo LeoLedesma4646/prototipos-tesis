@@ -20,15 +20,20 @@ window.escena3D = (() => {
 
   function scene() {
     const faces=[], wires=[], pins=[];
-    let layer="";
+    let layer="", target="";
     function mark(next,draw) {
       const previous=layer;
       layer=next;
       try {draw();} finally {layer=previous;}
     }
+    function identify(id,draw) {
+      const previous=target;
+      target=id;
+      try {draw();} finally {target=previous;}
+    }
     function face(points,color) {
       const normal=normalized(cross(subtract(points[1],points[0]),subtract(points.at(-1),points[0])));
-      faces.push({points,color:material(color,.76+.35*Math.abs(dot(normal,light))),layer});
+      faces.push({points,color:material(color,.76+.35*Math.abs(dot(normal,light))),layer,target:target||layer});
     }
     function box([x,y,z],[w,h,d],color) {
       const vertices=Array.from({length:8},(_,i)=>[x+(i&1?w/2:-w/2),y+(i&2?h/2:-h/2),z+(i&4?d/2:-d/2)]);
@@ -47,9 +52,9 @@ window.escena3D = (() => {
         for(let i=0;i<a.length;i++) { const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],color); }
       }
     }
-    function path(points,color,width=2,dash=[]) { wires.push({points,color,width,dash,layer}); }
+    function path(points,color,width=2,dash=[],radius=0) { wires.push({points,color,width,dash,radius,layer}); }
     function pin(point,id,label,color) { pins.push({point,id,label,color,layer}); }
-    return {faces,wires,pins,face,box,ring,loft,path,pin,mark};
+    return {faces,wires,pins,face,box,ring,loft,path,pin,mark,identify};
   }
 
   function depthLayer() {
@@ -112,8 +117,8 @@ window.escena3D = (() => {
   function orbit(canvas,{initial,span,center=[0,0,0],onSelect=()=>{}}) {
     const ctx=canvas.getContext('2d');
     const layer=depthLayer();
-    initial={...initial,center,pan:[0,0]};
-    let view={...initial}, geometry=scene(), pointer, width, height, hits=[];
+    initial={...initial,center,span,pan:[0,0]};
+    let view={...initial}, geometry=scene(), pointer, width, height, hits=[], projected=[];
     let panMode=false, scale=1, highlight="", isolate=false;
     let request=0;
     function render() {
@@ -128,22 +133,34 @@ window.escena3D = (() => {
       ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
       ctx.clearRect(0,0,width,height);
       const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw), cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
-      scale=Math.min(width/span[0],height/span[1])*view.zoom;
+      scale=Math.min(width/view.span[0],height/view.span[1])*view.zoom;
       function project(point) {
         const [x,y,z]=subtract(point,view.center);
         const horizontal=cy*x+sy*z, depth=-sy*x+cy*z;
         return [width/2+(horizontal+view.pan[0])*scale,height/2+(view.pan[1]-cp*y+sp*depth)*scale,sp*y+cp*depth];
       }
-      function stroke(points,color,lineWidth,dash=[]) {
+      function stroke(points,color,lineWidth,dash=[],radius=0) {
         ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.setLineDash(dash);
-        ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(points[0][0],points[0][1]);
+        for(let i=1;i<points.length-1;i++) {
+          const [x,y]=points[i], [ax,ay]=points[i-1], [bx,by]=points[i+1];
+          const before=Math.hypot(ax-x,ay-y), after=Math.hypot(bx-x,by-y);
+          const arc=Math.min(radius,before*.42,after*.42);
+          if(arc>0) {
+            ctx.lineTo(x+(ax-x)*arc/before,y+(ay-y)*arc/before);
+            ctx.quadraticCurveTo(x,y,x+(bx-x)*arc/after,y+(by-y)*arc/after);
+          } else ctx.lineTo(x,y);
+        }
+        ctx.lineTo(points.at(-1)[0],points.at(-1)[1]);
+        ctx.stroke();ctx.setLineDash([]);
       }
       const prominent=element=>!highlight||element.layer===highlight;
       const visible=element=>!isolate||prominent(element);
       function drawWire(wire) {
         ctx.globalAlpha=prominent(wire)?1:.17;
         const strokeWidth=highlight&&prominent(wire)?wire.width*1.42:wire.width;
-        stroke(wire.points.map(project),wire.color,strokeWidth,wire.dash);
+        stroke(wire.points.map(project),wire.color,strokeWidth,wire.dash,wire.radius);
         ctx.globalAlpha=1;
       }
       for(const wire of geometry.wires.filter(w=>w.width<1&&visible(w))) drawWire(wire);
@@ -151,7 +168,9 @@ window.escena3D = (() => {
       const faces=geometry.faces.filter(visible).map(face=>({
         points:face.points.map(project),
         color:prominent(face)?face.color:face.color.map((value,index)=>Math.round(.23*value+.77*muted[index])),
+        target:prominent(face)?face.target:"",
       }));
+      projected=faces;
       if(!layer?.(faces,ctx,canvas,width,height)) {
         for(const face of faces)face.depth=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
         faces.sort((a,b)=>a.depth-b.depth);
@@ -174,7 +193,7 @@ window.escena3D = (() => {
       });
     }
     function schedule() { if(!request)request=window.requestAnimationFrame(render); }
-    const boundZoom=value=>Math.max(.65,Math.min(4,value));
+    const boundZoom=value=>Math.max(.38,Math.min(14,value));
     function set(next) {
       view={...view,...next};
       view.pitch=Math.max(-1.36,Math.min(1.36,view.pitch));
@@ -191,6 +210,26 @@ window.escena3D = (() => {
       set({pan:[view.pan[0]+dx/scale,view.pan[1]+dy/scale]});
     }
     function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
+    function pick(x,y) {
+      const nearest=hits.map(hit=>({...hit,distance:Math.hypot(hit.x-x,hit.y-y)}))
+        .filter(hit=>hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
+      if(nearest)return nearest.id;
+      let best=-Infinity, selected="";
+      for(const {points,target} of projected) {
+        const [ax,ay,az]=points[0];
+        for(let i=1;i<points.length-1;i++) {
+          const [bx,by,bz]=points[i], [cx,cy,cz]=points[i+1];
+          const denominator=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+          if(Math.abs(denominator)<1e-9)continue;
+          const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/denominator;
+          const v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/denominator;
+          if(u<0||v<0||u+v>1)continue;
+          const depth=u*az+v*bz+(1-u-v)*cz;
+          if(depth>best) {best=depth;selected=target;}
+        }
+      }
+      return selected;
+    }
     canvas.addEventListener('pointerdown',event=>{
       if(pointer||![0,1,2].includes(event.button))return;
       event.preventDefault();
@@ -217,9 +256,8 @@ window.escena3D = (() => {
       if(pointer?.id!==event.pointerId)return;
       if(event.type==='pointerup' && pointer.click && pointer.moved<4) {
         const rect=canvas.getBoundingClientRect();
-        const nearest=hits.map(hit=>({...hit,distance:Math.hypot(hit.x-event.clientX+rect.left,hit.y-event.clientY+rect.top)}))
-          .filter(hit=>hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
-        if(nearest)onSelect(nearest.id);
+        const id=pick(event.clientX-rect.left,event.clientY-rect.top);
+        if(id)onSelect(id);
       }
       pointer=undefined;canvas.classList.remove('dragging','panning');
     }

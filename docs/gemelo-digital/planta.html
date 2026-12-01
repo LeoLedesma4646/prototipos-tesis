@@ -7,11 +7,11 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pantalla-capas">
-  <script defer src="escena-3d.js?v=pantalla-capas"></script>
-  <script defer src="planta-equipos-3d.js?v=1"></script>
-  <script defer src="planta-cableado.js?v=metrado-optimizado"></script>
-  <script defer src="planta-3d.js?v=pantalla-capas"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=instalacion">
+  <script defer src="escena-3d.js?v=instalacion"></script>
+  <script defer src="planta-equipos-3d.js?v=instalacion"></script>
+  <script defer src="planta-cableado.js?v=instalacion"></script>
+  <script defer src="planta-3d.js?v=instalacion"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -46,7 +46,7 @@
               <option value="5">Secado · Piso 5</option>
             </select>
             <select id="fan-id" aria-label="Identificador del ventilador"></select>
-            <label class="wiring-toggle"><input type="checkbox" id="all-wiring">Mostrar los 50 ramales</label>
+            <label class="wiring-toggle"><input type="checkbox" id="all-wiring" checked>Mostrar los 50 ramales</label>
           </div>
         </div>
         <div class="view-tools" aria-label="Controles de la vista">
@@ -63,7 +63,8 @@
         <button type="button" data-frame="pre" aria-pressed="false">Presecado · 10</button>
         <button type="button" data-frame="sec" aria-pressed="false">Secado · 40 en 5 pisos</button>
         <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
-        <button type="button" data-frame="io" aria-pressed="false">Equipos IoT</button>
+        <button type="button" data-frame="io" aria-pressed="false">Gabinete de zona</button>
+        <button type="button" data-frame="central" aria-pressed="false">Gabinete central</button>
         <label class="layer-control" id="plant-layer-control">
           <span>Resaltar</span>
           <select id="plant-layer" aria-label="Resaltar capa en la línea">
@@ -80,15 +81,45 @@
       <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar. Los elementos numerados también se pueden seleccionar con los botones bajo el modelo.">
         La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
       </canvas>
+      <div class="scene-selection" role="status">
+        <strong id="plant-selection-title">Selecciona un equipo en el modelo</strong>
+        <span id="plant-selection-detail"></span>
+      </div>
       <div class="view-legend">
         <span><i class="swatch product"></i>Recorrido de la pasta</span>
         <span><i class="swatch air"></i>Aire de retorno</span>
         <span><i class="swatch hot-air"></i>Aire caliente hacia la pasta</span>
         <span><i class="swatch coil"></i>Serpentines con agua caliente</span>
-        <span><i class="swatch signals"></i>Datos de sensores y PLC</span>
+        <span><i class="swatch signals"></i>Pt100 y red de datos</span>
+        <span><i class="swatch io-link"></i>Ramal IO-Link de vibración</span>
         <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
         <span><i class="swatch housing"></i>Alimentación del motor</span>
       </div>
+    </section>
+    <section class="panel evidence-panel wiring-map" aria-labelledby="wiring-title">
+      <h2 id="wiring-title">Ruta del ventilador seleccionado</h2>
+      <dl class="route-list" id="fan-route"></dl>
+      <details class="metrado-detail">
+        <summary>Asignaciones de los 50 ventiladores</summary>
+        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Conexiones por ventilador">
+          <table>
+            <thead><tr><th scope="col">Ventilador</th><th scope="col">PT100 → módulo / canal</th><th scope="col">Vibración → maestro / puerto</th><th scope="col">Switch de zona y llegada central</th><th scope="col">Pasarela</th></tr></thead>
+            <tbody id="fan-map"></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="metrado-detail">
+        <summary>Ocupación por módulo, switch y pasarela</summary>
+        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Ocupación y equipos">
+          <table>
+            <thead><tr><th scope="col">Equipo</th><th scope="col">Capacidad u ocupación</th><th scope="col">Ventiladores atendidos</th></tr></thead>
+            <tbody id="equipment-map"></tbody>
+          </table>
+        </div>
+      </details>
+      <p>Los gabinetes de zona van al exterior de la cámara, junto al acceso de servicio. El central va en pedestal. Cada zona tiene una troncal propia y las señales se encaminan por separado de la potencia de los motores.</p>
+      <p id="route-limit"></p>
+      <p>Una falla de la troncal afecta la telemetría de su zona. El switch central es un punto común. El variador y el PLC se muestran como referencias, sujetos al inventario y a la disponibilidad de señales por motor.</p>
     </section>
     <section class="panel network-panel" aria-labelledby="network-heading">
       <div>
@@ -108,8 +139,8 @@
         <input type="number" id="model-scale" min="0.5" max="10" step="0.1" value="3">
         <label for="gateway-count">Pasarelas para 50 ventiladores</label>
         <select id="gateway-count">
-          <option value="1">1 · escenario base</option>
-          <option value="2">2 · captura dividida</option>
+          <option value="1">1 · opción económica</option>
+          <option value="2" selected>2 · captura dividida</option>
         </select>
       </div>
       <div class="metrado-table" tabindex="0" aria-label="Tabla de cantidades y metraje">
@@ -143,13 +174,15 @@
       <p>El reparto de 50 ventiladores se aproxima con las cañas simultáneas de ambas cámaras. En presecado, 50 × 250 ÷ 1 200 = 10,4, redondeado a 10. En secado, 50 × 950 ÷ 1 200 = 39,6, redondeado a 40 y distribuido en ocho por piso.</p>
       <p>El conteo de esta propuesta abarca presecado y secado. Queda por verificar el inventario de equipos en humidificado y enfriado, así como la posición de los ventiladores y las bandejas en planta.</p>
       <p>El piloto instrumenta un ventilador. Para escalar a 50 se dimensionarán los módulos de adquisición, los puertos y los gabinetes por zona. Las señales de los sensores llegan al gabinete de zona y los datos viajan por la red industrial hasta la pasarela.</p>
-      <p>El corte muestra el orden de la circulación propuesta en ambas cámaras. El ventilador mueve aire, el aire cruza la batería aleteada de agua caliente y luego pasa por la pasta colgada. El agua circula dentro de los tubos. Las dimensiones del intercambiador y su posición en la Pavan instalada quedan por verificar.</p>
+      <p>En el corte, la hélice está orientada hacia el serpentín. El aire cruza la batería de agua caliente y luego pasa por la pasta colgada. Los equipos de adquisición se dibujan a escala con dimensiones de referencia. Las posiciones y trayectos deben comprobarse en la instalación.</p>
       <p>El PLC y el variador se ilustran como equipos de referencia. El modelo instalado se confirmará en planta.</p>
       <div class="source-links">
         <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>
         <a href="https://d3fm6mi9os3i9d.cloudfront.net/products/brochure/Pavan_dry_pasta_ENG_4.pdf#page=16" target="_blank" rel="noopener">Diagrama de recirculación de Pavan</a>
         <a href="https://patents.google.com/patent/EP4239268A1/en" target="_blank" rel="noopener">Referencia de Fava sobre intercambio y secado</a>
         <a href="https://tableeditor.cicservice.siemens.com/teddatasheet/?caller=documentservice&amp;format=PDF&amp;language=en&amp;mlfbs=6ES7647-0BA00-0YA2" target="_blank" rel="noopener">Ficha SIMATIC IOT2050</a>
+        <a href="https://advdownload.advantech.com/productfile/Downloadfile4/1-2B6FKTG/ADAM-6000_User_Manaul_Ed.12-FINAL.pdf#page=24" target="_blank" rel="noopener">Montaje de módulos ADAM en riel DIN</a>
+        <a href="https://cache.industry.siemens.com/dl/files/465/27069465/att_106101/v1/SYH_IE-Net_76.pdf#page=57" target="_blank" rel="noopener">Ethernet industrial en estrella</a>
       </div>
     </section>
   </main>

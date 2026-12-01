@@ -7,8 +7,8 @@
   <title>Gemelo digital del ventilador</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <script defer src="twin-browser.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="twin-browser.js?v=angulo"></script>
+  <script defer src="app.js?v=angulo"></script>
 </head>
 <body>
   <header class="bar">
@@ -53,6 +53,18 @@
         <input id="demo-hour" type="range" min="0" max="1" value="0" disabled>
         <p class="muted">1 s de reproducción equivale a 1 h de marcha.</p>
       </div>
+    </section>
+
+    <section id="demo-pitch" class="card" aria-label="Referencia de vibración por ángulo" hidden>
+      <div class="actions">
+        <label for="demo-angle">Ángulo de las aspas</label>
+        <select id="demo-angle" style="width:auto" disabled>
+          <option value="14">14°</option><option value="20" selected>20°</option><option value="26">26°</option>
+        </select>
+        <strong id="demo-threshold"></strong>
+        <a id="demo-fan-link" href="ventilador.html">Ver ventilador 3D</a>
+      </div>
+      <p class="muted">Referencias y umbrales sintéticos por ángulo. En planta se entrenarían con lecturas sanas para cada régimen.</p>
     </section>
 
     <div class="indicators">

@@ -1,8 +1,44 @@
 "use strict";
 
-window.dibujarEquipoIoT=function(model,id,[x,y,z],selected) {
-  const box=(dx,dy,dz,w,h,d,color)=>model.box([x+dx,y+dy,z+dz],[w,h,d],color);
-  const ring=(dx,dy,dz,profile,color,n=18)=>model.ring([x+dx,y+dy,z+dz],profile,color,n);
+// Dimensiones exteriores W × H × D en mm. Los modelos de protección, PC y accionamiento son referencias.
+const equipoMedidas={
+  variador:[[.58,.81,.38],[73,173,160]],
+  plc:[[.82,.56,.41],[90,100,75]],
+  pt100:[[.36,.67,.33],[70,120,30]],
+  vibracion:[[.38,.78,.27],[59.3,152,38.4]],
+  switch:[[.75,.39,.47],[45,100,87]],
+  central:[[.75,.39,.47],[80,117,109]],
+  gateway:[[.49,.78,.42],[37,142,100]],
+  pc:[[.88,.32,.58],[125,45,125]],
+  proteccion:[[.77,.56,.38],[150,100,85]],
+};
+function proporcionesEquipo(id,scale) {
+  const [drawing,mm]=equipoMedidas[id];
+  return mm.map((value,i)=>value/(1000*scale*drawing[i]));
+}
+window.puertoEquipoIoT=function(id,center,port,scale) {
+  const factors=proporcionesEquipo(id,scale);
+  let pin=[0,0,.29];
+  if(id==="pt100")pin=port==="eth"?[0,-.126,.23]:[(Number(port)-(Number(port)<4?1.5:5))*.059,Number(port)<4?.241:-.248,.23];
+  if(id==="vibracion"){
+    const n=port==="eth"?4:Number(port)-1;
+    pin=[n%2?.081:-.081,[.19,-.02,-.25][Math.floor(n/2)],.20];
+  }
+  if(id==="switch"||id==="central") {
+    const count=id==="central"?16:8, columns=count/2, index=Math.max(0,Number(port)-1);
+    pin=[-.28+.56*((index%columns)/(columns-1)),index<columns?.035:-.094,.29];
+  }
+  if(id==="gateway")pin=[-.103,.133,.29];
+  return center.map((value,i)=>value+pin[i]*factors[i]);
+};
+
+window.dibujarEquipoIoT=function(model,id,[x,y,z],selected,scale) {
+  const [sx,sy,sz]=proporcionesEquipo(id,scale);
+  const box=(dx,dy,dz,w,h,d,color)=>model.box([x+dx*sx,y+dy*sy,z+dz*sz],[w*sx,h*sy,d*sz],color);
+  const ring=(dx,dy,dz,profile,color,n=18)=>model.loft(profile.map(([offset,radius])=>Array.from({length:n},(_,i)=>{
+    const a=i*2*Math.PI/n;
+    return [x+(dx+radius*Math.cos(a))*sx,y+(dy+radius*Math.sin(a))*sy,z+(dz+offset)*sz];
+  })),color);
   const face="#293b41", grey="#67777b", light="#a9b9ba", panel="#d3dad8", green="#64cb85";
   const indicator=(dx,dy,dz)=>box(dx,dy,dz,.038,.027,.016,green);
   const jack=(dx,dy,dz,w,h,color=light)=>{
@@ -53,7 +89,7 @@ window.dibujarEquipoIoT=function(model,id,[x,y,z],selected) {
       ring(0,.056,.187,[[0,0],[0,.104],[.026,.104],[.026,0]],"#b6c8c4",22);
       box(0,.056,.224,.092,.045,.013,"#427d83");
       terminals(0,.241,.177,4,.059);
-      terminals(0,-.248,.177,4,.059);
+      terminals(0,-.248,.177,3,.059);
       jack(0,-.126,.202,.12,.076);
       indicator(.091,-.093,.209);
       break;
@@ -67,14 +103,18 @@ window.dibujarEquipoIoT=function(model,id,[x,y,z],selected) {
       indicator(-.086,.322,.169);
       break;
     case "switch":
+    case "central": {
+      const columns=id==="central"?8:4;
       box(0,0,0,.75,.39,.47,"#405462");
-      box(0,-.035,.246,.65,.225,.027,"#546b73");
-      for(const dx of [-.236,-.078,.078,.236]) {
-        jack(dx,-.04,.27,.123,.10);
-        indicator(dx,.075,.276);
+      box(0,-.025,.246,.69,.29,.027,"#546b73");
+      for(let i=0;i<columns;i++) {
+        const dx=-.28+.56*i/(columns-1);
+        for(const h of [.035,-.094])jack(dx,h,.27,.54/columns,.088);
+        indicator(dx,.13,.276);
       }
       fins(0,.19,.013,8,.077,.04,.365,"#809495");
       break;
+    }
     case "gateway":
       box(0,0,0,.49,.78,.42,"#b1bdc1");
       fins(.167,0,-.137,6,.053,.70,.37,"#7d9098");

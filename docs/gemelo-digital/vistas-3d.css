@@ -59,6 +59,7 @@
 .hot-air { background: #ae471f; }
 .coil { background: #d18155; }
 .signals { background: #0b7584; }
+.io-link { background: #388365; }
 .tray { background: #607e8c; }
 .trial-panel, .evidence-panel, .network-panel { padding: 1.15rem; }
 .segmented { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1rem 0 .5rem; padding: .26rem; border: 1px solid #d5e3e2; background: #f1f7f6; border-radius: 8px; min-width: 0; }
@@ -98,6 +99,19 @@
 .metrado-table thead { border-block: 1px solid #93aaad; color: var(--ink); }
 .metrado-table tbody th { font-weight: 500; }
 .metrado-table tbody td { font-variant-numeric: tabular-nums; }
+.scene-selection {
+  display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline;
+  padding: .5rem .65rem; margin-top: .46rem; border-radius: 7px; background: #ebf4f3; color: #284a51;
+  font-size: .82rem;
+}
+.scene-selection strong { color: var(--ink); }
+.wiring-scroll { max-height: 23rem; }
+.wiring-scroll thead { position: sticky; top: 0; background: #f6faf9; }
+.route-list { margin: .65rem 0; }
+.route-list div { display: grid; grid-template-columns: minmax(7rem,.26fr) minmax(0,1fr); gap: .4rem; padding-block: .32rem; border-bottom: 1px solid #e1ebea; }
+.route-list dt { font-weight: 650; color: var(--ink); }
+.route-list dd { margin: 0; overflow-wrap: anywhere; }
+.wiring-scroll tr[data-current="true"] { background: #ebf5f3; }
 @media (max-width: 760px) {
   .fan-layout, .network-panel { grid-template-columns: 1fr; }
   .fan-layout:is(:fullscreen,.expanded-view) { grid-template-rows: minmax(440px, 1fr) auto; }

@@ -7,16 +7,16 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pantalla-capas">
-  <script defer src="escena-3d.js?v=pantalla-capas"></script>
-  <script defer src="ventilador-3d.js?v=pantalla-capas"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=instalacion">
+  <script defer src="escena-3d.js?v=instalacion"></script>
+  <script defer src="ventilador-3d.js?v=instalacion"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
     <div class="shell bar-inner">
       <a href="./" class="brand"><span class="brand-symbol" aria-hidden="true">M</span>Gemelo digital</a>
       <nav class="view-nav" aria-label="Vistas del gemelo digital">
-        <a href="./">Demostración</a>
+        <a href="./" id="blade-demo-link">Demostración</a>
         <a href="ventilador.html" aria-current="page">Ventilador 3D</a>
         <a href="planta.html">Línea 3D</a>
       </nav>
@@ -54,6 +54,7 @@
               <option value="helice">Hélice</option>
               <option value="motor">Motor</option>
               <option value="carcasa">Carcasa</option>
+              <option value="sensores">Sensores</option>
             </select>
           </label>
           <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
@@ -61,6 +62,10 @@
         <canvas id="fan-canvas" class="model-canvas fan-canvas" tabindex="0" aria-label="Modelo 3D del ventilador con seis aspas dentro de una carcasa circular y el motor encima">
           El ventilador tiene seis aspas, carcasa tubular y motor externo superior.
         </canvas>
+        <div class="scene-selection" role="status">
+          <strong id="fan-selection-title">Selecciona una pieza del ventilador</strong>
+          <span id="fan-selection-detail"></span>
+        </div>
         <div class="view-legend">
           <span><i class="swatch blades"></i>Hélice</span>
           <span><i class="swatch housing"></i>Carcasa</span>
@@ -82,6 +87,7 @@
           <div><dt>Potencia absorbida</dt><dd><strong id="power">–</strong> W</dd></div>
         </dl>
         <p id="pitch-note" class="trial-note"></p>
+        <p class="muted"><a id="pitch-run-link" href="./">Ver este ángulo en la demostración de vibración</a></p>
       </section>
     </div>
     <section class="panel evidence-panel">

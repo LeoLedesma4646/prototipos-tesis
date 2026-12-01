@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="vistas-3d.css">
   <script defer src="escena-3d.js"></script>
+  <script defer src="planta-cableado.js"></script>
   <script defer src="planta-3d.js"></script>
 </head>
 <body class="vistas-3d">
@@ -65,6 +66,7 @@
       <div class="view-legend">
         <span><i class="swatch product"></i>Recorrido de la pasta</span>
         <span><i class="swatch air"></i>Circulación de aire en presecado</span>
+        <span><i class="swatch coil"></i>Serpentines de agua caliente</span>
         <span><i class="swatch signals"></i>Datos de sensores y PLC</span>
         <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
         <span><i class="swatch feedback"></i>Retorno del modelo</span>
@@ -81,11 +83,34 @@
         <p id="element-detail"></p>
       </div>
     </section>
+    <section class="panel evidence-panel metrado-panel" aria-labelledby="metrado-title">
+      <h2 id="metrado-title">Metrado y equipos de instrumentación</h2>
+      <p>Estimación a partir del recorrido 3D. El piloto corresponde a un ventilador representativo del piso 3. Ajusta la escala tras medir un tramo de referencia en planta.</p>
+      <div class="metrado-controls">
+        <label for="model-scale">Metros por unidad del plano 3D</label>
+        <input type="number" id="model-scale" min="1" max="6" step="0.1" value="3">
+      </div>
+      <div class="metrado-table" tabindex="0" aria-label="Tabla de cantidades y metraje">
+        <table>
+          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Despliegue · 50</th></tr></thead>
+          <tbody id="metrado-body"></tbody>
+        </table>
+      </div>
+      <p id="metrado-notice" role="status"></p>
+      <p>Se propone una pasarela IOT2050 y un PLC existente si ya expone las señales. Se verifica la carga con los 50 motores antes del despliegue. Si se requiere dividir la captura por capacidad o disponibilidad, se añade una segunda pasarela.</p>
+      <p>Los tramos de potencia de los variadores, el alimentador de los gabinetes y las bandejas existentes se verifican por separado. Se valida temperatura del sensor VVB001, ruta de instalación y espacio de gabinete antes de cotizar.</p>
+      <div class="source-links">
+        <a href="https://www.ifm.com/gb/en/product/AL1350" target="_blank" rel="noopener">Ficha AL1350</a>
+        <a href="https://www.advantech.com/en-eu/products/a67f7853-013a-4b50-9b20-01798c56b090/adam-6015/mod_9c835a28-5c91-49fc-9de1-ec7f1dd3a82d" target="_blank" rel="noopener">Ficha ADAM-6015</a>
+        <a href="https://support.industry.siemens.com/cs/attachments/109814142/iot2050_operating_instructions_en_en-US.pdf#page=26" target="_blank" rel="noopener">Alimentación y protección del IOT2050</a>
+      </div>
+    </section>
     <section class="panel evidence-panel">
       <h2>Configuración de referencia</h2>
       <p>El reparto de 50 ventiladores se aproxima con las cañas simultáneas de ambas cámaras. En presecado, 50 × 250 ÷ 1 200 = 10,4, redondeado a 10. En secado, 50 × 950 ÷ 1 200 = 39,6, redondeado a 40 y distribuido en ocho por piso.</p>
       <p>El conteo de esta propuesta abarca presecado y secado. Queda por verificar el inventario de equipos en humidificado y enfriado, así como la posición de los ventiladores y las bandejas en planta.</p>
       <p>El piloto instrumenta un ventilador. Para escalar a 50 se dimensionarán los módulos de adquisición, los puertos y los gabinetes por zona. Las señales de los sensores llegan al gabinete de zona y los datos viajan por la red industrial hasta la pasarela.</p>
+      <p>Los ventiladores impulsan aire a través de serpentines alimentados con agua caliente en presecado y secado. El recorrido del aire y los intercambiadores del dibujo representan ese principio de funcionamiento.</p>
       <div class="source-links">
         <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>
       </div>

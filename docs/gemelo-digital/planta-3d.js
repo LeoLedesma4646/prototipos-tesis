@@ -6,18 +6,7 @@ const area=document.getElementById("area");
 const fanId=document.getElementById("fan-id");
 const allWiring=document.getElementById("all-wiring");
 const controls=document.getElementById("connections");
-const floors=Array.from({length:5},(_,index)=>.63+index*.68);
-const fanGroups=[
-  {
-    area:"pre", trayY:1.82, right:-1.08,
-    fans:Array.from({length:10},(_,i)=>({id:`PS-${String(i+1).padStart(2,"0")}`,x:-4.02+i*.287,y:1.49,z:.78})),
-  },
-  ...floors.map((y,floor)=>({
-    area:String(floor+1),trayY:y+.5,right:3.46,
-    fans:Array.from({length:8},(_,i)=>({id:`SE-${String(1+floor*8+i).padStart(2,"0")}`,x:-.78+i*.561,y:y+.28,z:.80})),
-  })),
-];
-const fansById=new Map(fanGroups.flatMap(group=>group.fans.map(fan=>[fan.id,{fan,group}])));
+const {floors,groups:fanGroups,byId:fansById,trunkZ,cabinet,trunk,branch,summarize}=window.plantaCableado;
 const elements=[
   ["ventilador","Ventilador","Cada equipo tiene puntos de montaje para temperatura y vibración y una ruta propuesta hasta el gabinete de zona. El piloto instrumenta un equipo representativo."],
   ["pt100","Pt100 → ADAM-6015","La Pt100 se coloca sobre la carcasa, cerca del alojamiento del rodamiento. El ADAM-6015 adquiere la temperatura."],
@@ -27,6 +16,7 @@ const elements=[
   ["gemelo","Node-RED y gemelo","Node-RED recibe la telemetría. El gemelo compara las señales con la referencia del régimen y muestra desviaciones y alertas."],
   ["nube","Histórico en la nube","Se conservan series con fecha, equipo y régimen de operación, además de intervenciones confirmadas por mantenimiento."],
   ["modelo","Entrenamiento ML","El histórico permite entrenar y validar el modelo fuera de línea. La versión validada vuelve al gemelo para evaluar lecturas nuevas."],
+  ["proteccion","Protección eléctrica de IoT","Una fuente industrial aislada de 24 V CC alimenta la instrumentación. Las salidas protegidas limitan sobrecargas y cortos, y el DPS limita picos de tensión si la instalación lo requiere. El motor trifásico conserva su circuito de potencia y el PLC transmite datos."],
 ];
 const cyan="#0b7584", amber="#a87218", purple="#6c58a0", dark="#537277", steel="#a8bec0", blue="#507abc", tray="#607e8c";
 const locationFor=position=>position==="pre"?"Presecado":`Secado · Piso ${position}`;
@@ -75,6 +65,14 @@ function plant(currentId) {
       for(const z of [-.77,.77])model.box([x,height/2,z],[.09,height,.09],"#738e92");
     }
   };
+  function coil(x,y,z,span) {
+    const copper="#d18155";
+    for(let pass=0;pass<4;pass++) {
+      const row=y+pass*.054;
+      model.box([x,row,z],[span,.024,.024],copper);
+      if(pass<3)model.box([x+(pass%2?-1:1)*span/2,row+.027,z],[.025,.068,.025],copper);
+    }
+  }
   // Prensa y extendido
   legs([-6.05,-4.96],1.27);
   machine(-5.51,1.03,1.55,.72,1.5);
@@ -96,6 +94,7 @@ function plant(currentId) {
   for(const x of [-3.45,-1.91]) {
     model.box([x,1.53,-.30],[.91,.16,.38],"#7ea0ab");
     model.box([x,1.28,-.55],[.98,.43,.19],"#739da8");
+    coil(x,1.20,-.44,.96);
     model.box([x,1.18,0],[.26,.11,1.39],"#93a7a5");
     for(let offset=-.52;offset<.53;offset+=.13) {
       model.box([x+offset,1.16,.17],[.035,.036,1.02],"#778e88");
@@ -113,6 +112,7 @@ function plant(currentId) {
     machine(1.22,y,4.52,.12,1.49);
     frame(-1.08,3.51,y+.02);
     model.box([1.22,y+.36,-.61],[4.36,.20,.28],"#86a9ae");
+    for(const x of [-.20,1.24,2.68])coil(x,y+.25,-.45,1.23);
     model.box([1.22,y+.10,.59],[4.36,.04,.08],"#81a1a4");
     for(let x=-.85;x<3.50;x+=.32) {
       model.box([x,y+.37,.12],[.027,.03,.97],"#869b90");
@@ -156,8 +156,6 @@ function plant(currentId) {
     if(!highlight)model.pin([x,y,z+.125],id);
   }
 
-  const trunkZ=.98;
-  function cabinet(group) {return [group.right,group.trayY,trunkZ];}
   for(const group of fanGroups) {
     const left=group.fans[0].x-.1;
     const color=group.fans.some(fan=>fan.id===currentId)?"#719fab":"#a1b4bc";
@@ -166,12 +164,12 @@ function plant(currentId) {
     model.box(cabinet(group),[.15,.23,.16],color);
     for(const fan of group.fans) {
       sampleFan(fan,fan.id===currentId);
-      if(allWiring.checked)model.path([[fan.x,fan.y+.08,fan.z+.12],[fan.x,group.trayY,trunkZ]],"#5d9fa5",1);
+      if(allWiring.checked)model.path(branch(fan,group).slice(0,2),"#5d9fa5",1);
     }
   }
   model.box([3.48,2.1,trunkZ],[.072,3.62,.09],"#9eb6bd");
-  model.path([[3.48,.91,trunkZ],[3.48,4.44,trunkZ],[-1.12,4.44,trunkZ]],tray,1.35);
-  model.path([cabinet(fanGroups[0]),[-1.08,4.44,trunkZ]],tray,1.35);
+  model.path(trunk(fanGroups[1]),tray,1.35);
+  model.path(trunk(fanGroups[0]),tray,1.35);
 
   const {fan,group}=fansById.get(currentId);
   const {x,y,z}=fan;
@@ -185,9 +183,11 @@ function plant(currentId) {
   const adam=[-4.22,4.2,1.31], master=[-2.87,4.2,1.31];
   const plc=[-5.55,4.2,1.31], gateway=[-1.18,4.72,1.31];
   const twin=[.78,4.72,1.31], cloud=[2.82,4.72,1.31], training=[4.80,4.72,1.31];
+  const protection=[-6.31,3.31,1.31];
   const equipment=[
     [plc,"variador","4"],[adam,"pt100"],[master,"vibracion"],
     [gateway,"gateway","5"],[twin,"gemelo","6"],[cloud,"nube","7"],[training,"modelo","8"],
+    [protection,"proteccion","9"],
   ];
   const raised=([a,b,c],height)=>[a,height,c];
   const [cabX,cabY]=cabinet(group);
@@ -203,6 +203,12 @@ function plant(currentId) {
     route(model,[[start[0]+.36,start[1],1.31],[end[0]-.37,end[1],1.31]]);
   }
   route(model,[[training[0],5.01,1.31],[training[0],5.25,1.31],[twin[0],5.25,1.31],[twin[0],5.02,1.31]],purple,[5,3]);
+  if(active==="proteccion") {
+    const supply="#c07b32";
+    for(const [target,level] of [[adam,3.79],[master,3.60],[gateway,4.36]]) {
+      route(model,[protection,[protection[0],level,1.03],[target[0],level,1.03],[target[0],target[1]-.17,1.16]],supply,[4,3]);
+    }
+  }
   for(const [point,id,number] of equipment) {
     model.box(point,[.72,.41,.32],active===id?"#3899a0":"#a6c7ca");
     model.box([point[0],point[1]+.03,1.49],[.48,.12,.025],"#dcebec");
@@ -276,3 +282,46 @@ document.getElementById("less").addEventListener("click",()=>view.zoom(1/1.18));
 document.getElementById("more").addEventListener("click",()=>view.zoom(1.18));
 setFans();
 select(active);
+
+const scaleField=document.getElementById("model-scale");
+const metering=document.getElementById("metrado-body");
+const format=new Intl.NumberFormat("es-PE");
+function renderMetering() {
+  const scale=scaleField.valueAsNumber;
+  if(!scaleField.validity.valid||!Number.isFinite(scale))return;
+  const {pilot,rollout}=summarize(scale);
+  const metres=value=>value===undefined?"Reubicar módulos":`${format.format(value)} m`;
+  const total=scope=>scope.io===undefined?undefined:scope.rtd+scope.io+scope.m12d+scope.rj45+scope.dc;
+  const rows=[
+    ["Pt100 de tres hilos",1,50],
+    ["Acelerómetro VVB001",1,50],
+    ["ADAM-6015 · 7 canales RTD",1,rollout.adam],
+    ["AL1350 · 4 puertos IO-Link",1,rollout.al],
+    ["Pasarela SIMATIC IOT2050",pilot.gateway,rollout.gateway],
+    ["PLC nuevo · sujeto a inventario",0,0],
+    ["Switch industrial",pilot.switches,rollout.switches],
+    ["Gabinete de zona y central",2,7],
+    ["Fuente aislada 24 V CC · existente o nueva",2,7],
+    ["Salidas 24 V CC protegidas individualmente",4,33],
+    ["RTD · 3 hilos apantallados",metres(pilot.rtd),metres(rollout.rtd)],
+    ["IO-Link · M12 A",metres(pilot.io),metres(rollout.io)],
+    ["Ethernet blindado · M12 D/RJ45",metres(pilot.m12d),metres(rollout.m12d)],
+    ["Ethernet blindado · RJ45/RJ45",metres(pilot.rj45),metres(rollout.rj45)],
+    ["Alimentación auxiliar · 24 V CC",metres(pilot.dc),metres(rollout.dc)],
+    ["Total de tramos de cable",pilot.cables,rollout.cables],
+    ["Total de cable estimado",metres(total(pilot)),metres(total(rollout))],
+  ];
+  metering.replaceChildren(...rows.map(([name,...values])=>{
+    const row=document.createElement("tr"), heading=document.createElement("th");
+    heading.scope="row";
+    heading.textContent=name;
+    row.append(heading);
+    for(const value of values)row.insertCell().textContent=value;
+    return row;
+  }));
+  document.getElementById("metrado-notice").textContent=rollout.ioOut
+    ? `${rollout.ioOut} ramales superarían el límite de 20 m de IO-Link con la reserva. Acerca los maestros a estos ventiladores antes de cotizar.`
+    : "El metrado prevé 1,5 m de salida y terminación por recorrido y 20 % de reserva. Los tramos IO-Link se redondean a longitudes comerciales de hasta 20 m.";
+}
+scaleField.addEventListener("input",renderMetering);
+renderMetering();

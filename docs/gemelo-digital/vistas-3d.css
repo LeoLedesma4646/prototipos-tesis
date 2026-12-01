@@ -29,6 +29,7 @@
 .motor { background: #697e72; }
 .product { background: #a87218; }
 .air { background: #507abc; }
+.coil { background: #d18155; }
 .signals { background: #0b7584; }
 .tray { background: #607e8c; }
 .feedback { background: #6c58a0; }
@@ -59,6 +60,14 @@
 .evidence-panel h2 { color: var(--ink); }
 .evidence-panel p { margin-top: .4rem; }
 .source-links { display: flex; flex-wrap: wrap; gap: .38rem 1rem; margin-top: .55rem; }
+.metrado-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .7rem 0; }
+.metrado-controls input { width: 6rem; min-height: 34px; }
+.metrado-table { overflow-x: auto; }
+.metrado-table table { width: 100%; min-width: 320px; border-collapse: collapse; }
+.metrado-table th, .metrado-table td { padding: .35rem; text-align: left; border-bottom: 1px solid #dbe7e7; }
+.metrado-table thead { border-block: 1px solid #93aaad; color: var(--ink); }
+.metrado-table tbody th { font-weight: 500; }
+.metrado-table tbody td { font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   .fan-layout, .network-panel { grid-template-columns: 1fr; }
   .vistas-3d .bar-inner { gap: .45rem; padding-block: .5rem; }

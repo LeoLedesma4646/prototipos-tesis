@@ -1,24 +1,26 @@
 "use strict";
 
-const {scene,orbit}=window.escena3D;
+const {scene,orbit,bindPan,bindFullscreen}=window.escena3D;
 const canvas=document.getElementById("plant-canvas");
 const area=document.getElementById("area");
 const fanId=document.getElementById("fan-id");
 const allWiring=document.getElementById("all-wiring");
+const plantLayer=document.getElementById("plant-layer");
+const isolateLayer=document.getElementById("plant-isolate");
 const controls=document.getElementById("connections");
 const {floors,groups:fanGroups,byId:fansById,trunkZ,cabinet,trunk,branch,summarize}=window.plantaCableado;
 const elements=[
   ["ventilador","Ventilador","Cada equipo tiene puntos de montaje para temperatura y vibración y una ruta propuesta hasta el gabinete de zona. El piloto instrumenta un equipo representativo."],
   ["pt100","Pt100 → ADAM-6015","La Pt100 se coloca sobre la carcasa, cerca del alojamiento del rodamiento. El ADAM-6015 adquiere la temperatura."],
   ["vibracion","Acelerómetro → AL1350","El acelerómetro se fija al soporte del rodamiento. El AL1350 concentra su señal por IO-Link."],
-  ["variador","Variador y PLC","El variador alimenta al motor. El PLC recoge corriente y velocidad del variador para enviarlas a la pasarela. La velocidad se verifica en el piloto."],
-  ["gateway","SIMATIC IOT2050","La pasarela sincroniza y reúne los datos de temperatura, vibración, corriente y velocidad."],
-  ["gemelo","Node-RED y gemelo","Node-RED recibe la telemetría. El gemelo compara las señales con la referencia del régimen y muestra desviaciones y alertas."],
-  ["nube","Histórico en la nube","Se conservan series con fecha, equipo y régimen de operación, además de intervenciones confirmadas por mantenimiento."],
-  ["modelo","Entrenamiento ML","El histórico permite entrenar y validar el modelo fuera de línea. La versión validada vuelve al gemelo para evaluar lecturas nuevas."],
+  ["variador","Variador de frecuencia","El variador alimenta al motor trifásico y entrega datos de corriente y velocidad al PLC. La velocidad se verifica en el piloto."],
+  ["plc","PLC de planta","El controlador recoge las señales del variador y las publica si el equipo y la configuración lo permiten. Se ilustra un controlador compacto de referencia."],
+  ["switch","Switch Ethernet","El switch reúne los enlaces del PLC, el ADAM-6015 y el AL1350. Las troncales conectan los gabinetes de zona con la red de instrumentación."],
+  ["gateway","SIMATIC IOT2050","La pasarela sincroniza y reúne los datos de temperatura, vibración, corriente y velocidad. Se reconocen la carcasa aleteada y los puertos frontales."],
+  ["pc","Mini PC del gemelo","El equipo de cómputo recibe la telemetría por Ethernet y ejecuta la aplicación."],
   ["proteccion","Protección eléctrica de IoT","Una fuente industrial aislada de 24 V CC alimenta la instrumentación. Las salidas protegidas limitan sobrecargas y cortos, y el DPS limita picos de tensión si la instalación lo requiere. El motor trifásico conserva su circuito de potencia y el PLC transmite datos."],
 ];
-const cyan="#0b7584", amber="#a87218", purple="#6c58a0", dark="#537277", steel="#a8bec0", blue="#507abc", tray="#607e8c";
+const cyan="#0b7584", amber="#a87218", dark="#537277", steel="#a8bec0", blue="#507abc", hot="#ae471f", tray="#607e8c";
 const locationFor=position=>position==="pre"?"Presecado":`Secado · Piso ${position}`;
 const view=orbit(canvas,{
   initial:{yaw:.31,pitch:.21,zoom:1},
@@ -27,6 +29,7 @@ const view=orbit(canvas,{
   onSelect:selectFromCanvas,
 });
 let active="pt100";
+let currentFrame="general";
 
 function route(model,points,color=cyan,dash=[]) {
   model.path(points,color,1.75,dash);
@@ -46,8 +49,73 @@ function route(model,points,color=cyan,dash=[]) {
   ],color,1.75);
 }
 
-function plant(currentId) {
+function thermalSection(predrying) {
   const model=scene();
+  const box=(point,size,color)=>model.box(point,size,color);
+  const fanX=-1.64, coilX=-.46, pastaX=1.1;
+  const y=.19, depth=.67;
+  const support="#8ea5a9", steel="#9cb2b5", copper="#d38150";
+
+  // Corte transversal de un módulo. El eje horizontal en esta vista representa el sentido local del aire.
+  for(const z of [-depth,depth]) {
+    box([-.07,-.68,z],[4.04,.065,.065],support);
+    box([-.07,1.0,z],[4.04,.055,.055],support);
+    for(const x of [-2.09,1.95])box([x,.16,z],[.056,1.73,.056],support);
+  }
+  for(const z of [-.51,.51])box([-.49,-.63,z],[3.10,.11,.039],"#bccbcb");
+  const fanSections=[
+    [fanX-.28,.43],[fanX-.26,.51],[fanX-.20,.46],[fanX+.23,.46],[fanX+.27,.50],
+    [fanX+.30,.43],[fanX-.28,.43],
+  ];
+  const tau=Math.PI*2;
+  model.loft(fanSections.map(([x,r])=>Array.from({length:36},(_,i)=>{
+    const theta=tau*i/36;
+    return [x,y+r*Math.sin(theta),r*Math.cos(theta)];
+  })),steel);
+  box([fanX,.77,0],[.33,.32,.37],"#607d78");
+  box([fanX,.96,-.04],[.13,.10,.22],"#8a9b91");
+  for(let i=-2;i<=2;i++)box([fanX,.75+i*.05,.191],[.23,.019,.022],"#3f6060");
+  for(let i=0;i<6;i++){
+    const theta=tau*i/6+.13;
+    model.face([[.07,-.033],[.35,-.088],[.38,.038],[.08,.047]].map(([r,t])=>[
+      fanX,y+r*Math.sin(theta)+t*Math.cos(theta),r*Math.cos(theta)-t*Math.sin(theta),
+    ]),"#df7929");
+  }
+  box([fanX,y,0],[.15,.18,.18],"#c76a28");
+
+  for(const z of [-.43,.43])box([coilX,.24,z],[.17,.89,.045],support);
+  for(let i=-4;i<=4;i++)box([coilX+.008,.24,i*.086],[.105,.76,.025],"#bdc9bb");
+  for(let i=0;i<5;i++) {
+    const tubeY=-.08+i*.144;
+    box([coilX-.057,tubeY,0],[.042,.035,.89],copper);
+    if(i<4)box([coilX-.057,tubeY+.072,(i%2?-.45:.45)],[.044,.168,.034],"#b56643");
+  }
+  box([coilX-.056,.66,.445],[.045,.33,.045],copper);
+  box([coilX-.056,-.185,-.445],[.045,.235,.045],copper);
+
+  for(const cx of [pastaX-.27,pastaX+.16]) {
+    box([cx,.65,0],[.043,.043,1.02],"#8d743c");
+    for(let i=-5;i<=5;i++){
+      const z=i*.085;
+      const bottom=predrying?-.34:-.28;
+      for(const offset of [-.030,.030])box([cx+offset,(.63+bottom)/2,z],[.022,.63-bottom,.026],"#d5a75d");
+      box([cx,.63,z],[.081,.039,.027],"#dcb063");
+    }
+  }
+  route(model,[[-2.36,.17,.08],[-2.04,.17,.08]],blue,[5,3]);
+  route(model,[[fanX+.34,.17,.08],[coilX-.13,.17,.08]],blue,[5,3]);
+  for(const [height,offset] of [[.08,.16],[.30,.02],[.48,-.14]]) {
+    route(model,[[coilX+.16,height,offset],[pastaX-.34,height,offset],[pastaX+.40,height,offset]],hot);
+  }
+  route(model,[[1.64,.25,.23],[1.90,.14,.22],[1.89,-.48,.22],[.26,-.47,.23]],blue,[5,3]);
+  route(model,[[.26,-.47,.23],[-2.28,-.47,.23],[-2.36,-.28,.18],[-2.36,.14,.08]],blue,[5,3]);
+  return model;
+}
+
+function plant(currentId) {
+  if(currentFrame==="air")return thermalSection(fansById.get(currentId).group.area==="pre");
+  const model=scene();
+  const cable=(points,color,dash)=>model.mark("cables",()=>route(model,points,color,dash));
   for(let i=-13;i<=13;i++) {
     const x=i*.5;
     model.path([[x,0,-1.8],[x,0,2]],"#d0e0df",.62);
@@ -66,11 +134,15 @@ function plant(currentId) {
     }
   };
   function coil(x,y,z,span) {
-    const copper="#d18155";
+    const copper="#d18155", edge="#9b584a";
+    model.box([x,y+.08,z-.06],[span,.214,.07],"#80969a");
+    for(let i=1;i<Math.ceil(span/.085);i++) {
+      model.box([x-span/2+i*.085,y+.08,z-.020],[.018,.205,.058],"#aab9b3");
+    }
     for(let pass=0;pass<4;pass++) {
       const row=y+pass*.054;
       model.box([x,row,z],[span,.024,.024],copper);
-      if(pass<3)model.box([x+(pass%2?-1:1)*span/2,row+.027,z],[.025,.068,.025],copper);
+      if(pass<3)model.box([x+(pass%2?-1:1)*span/2,row+.027,z],[.025,.068,.025],edge);
     }
   }
   // Prensa y extendido
@@ -91,18 +163,16 @@ function plant(currentId) {
   for(const x of [-4.19,-2.68,-1.18]) {
     model.box([x,1.13,.01],[.09,1.06,1.63],"#83a1a5");
   }
-  for(const x of [-3.45,-1.91]) {
+  for(const x of [-3.45,-2.00]) {
     model.box([x,1.53,-.30],[.91,.16,.38],"#7ea0ab");
     model.box([x,1.28,-.55],[.98,.43,.19],"#739da8");
-    coil(x,1.20,-.44,.96);
+    coil(x,1.41,.52,1.20);
     model.box([x,1.18,0],[.26,.11,1.39],"#93a7a5");
     for(let offset=-.52;offset<.53;offset+=.13) {
       model.box([x+offset,1.16,.17],[.035,.036,1.02],"#778e88");
       model.box([x+offset,.98,.25],[.035,.35,.04],"#d0af73");
       model.box([x+offset,.98,-.01],[.035,.35,.04],"#d0af73");
     }
-    route(model,[[x-.37,1.47,.28],[x-.63,1.36,.55],[x-.64,.85,.59],[x-.42,.75,.59],[x-.16,.83,.61],[x-.12,1.08,.60]],blue,[4,3]);
-    route(model,[[x+.37,1.47,.28],[x+.63,1.36,.55],[x+.64,.85,.59],[x+.42,.75,.59],[x+.16,.83,.60],[x+.12,1.08,.60]],blue,[4,3]);
   }
   frame(-4.23,-1.15,.72);
   // Cámara de secado TAS con el frente abierto en el esquema
@@ -112,7 +182,7 @@ function plant(currentId) {
     machine(1.22,y,4.52,.12,1.49);
     frame(-1.08,3.51,y+.02);
     model.box([1.22,y+.36,-.61],[4.36,.20,.28],"#86a9ae");
-    for(const x of [-.20,1.24,2.68])coil(x,y+.25,-.45,1.23);
+    for(const x of [-.27,1.17,2.61])coil(x,y+.20,.53,1.38);
     model.box([1.22,y+.10,.59],[4.36,.04,.08],"#81a1a4");
     for(let x=-.85;x<3.50;x+=.32) {
       model.box([x,y+.37,.12],[.027,.03,.97],"#869b90");
@@ -160,63 +230,94 @@ function plant(currentId) {
     const left=group.fans[0].x-.1;
     const right=group.fans.at(-1).x+.1;
     const color=group.fans.some(fan=>fan.id===currentId)?"#719fab":"#a1b4bc";
-    model.box([(left+right)/2,group.trayY,trunkZ],[right-left,.047,.087],color);
-    model.path([[left,group.trayY,trunkZ],[right,group.trayY,trunkZ]],tray,1.15);
-    model.path(trunk(group).slice(0,2),tray,1.15);
-    model.box(cabinet(group),[.15,.23,.16],color);
+    model.mark("cables",()=>{
+      model.box([(left+right)/2,group.trayY,trunkZ],[right-left,.047,.087],color);
+      model.path([[left,group.trayY,trunkZ],[right,group.trayY,trunkZ]],tray,1.15);
+      model.path(trunk(group).slice(0,2),tray,1.15);
+      model.box(cabinet(group),[.15,.23,.16],color);
+    });
     for(const fan of group.fans) {
-      sampleFan(fan,fan.id===currentId);
-      if(allWiring.checked)model.path(branch(fan,group).slice(0,2),"#5d9fa5",1);
+      const selected=fan.id===currentId;
+      model.mark(selected?"ventilador":"",()=>sampleFan(fan,selected));
+      if(allWiring.checked)model.mark("cables",()=>model.path(branch(fan,group).slice(0,2),"#5d9fa5",1));
     }
   }
-  model.box([3.48,2.1,trunkZ],[.072,3.62,.09],"#9eb6bd");
-  model.path(trunk(fanGroups[1]),tray,1.35);
-  model.path(trunk(fanGroups[0]),tray,1.35);
+  model.mark("cables",()=>{
+    model.box([3.48,2.1,trunkZ],[.072,3.62,.09],"#9eb6bd");
+    model.path(trunk(fanGroups[1]),tray,1.35);
+    model.path(trunk(fanGroups[0]),tray,1.35);
+  });
 
   const {fan,group}=fansById.get(currentId);
   const {x,y,z}=fan;
   const temp=[x-.081,y+.06,z+.105], vibration=[x+.078,y-.055,z+.108];
-  model.box(temp,[.045,.045,.036],"#d67c2b");
-  model.box(vibration,[.043,.043,.037],"#d67c2b");
-  model.pin([x,y+.30,1.29],"ventilador","1",active==="ventilador"?"#713e0f":amber);
-  model.pin([x-.26,y+.09,1.26],"pt100","2",active==="pt100"?"#10383e":cyan);
-  model.pin([x+.26,y-.06,1.26],"vibracion","3",active==="vibracion"?"#10383e":cyan);
+  const largeSensors=plantLayer.value==="sensores"&&currentFrame!=="io";
+  const sensorMark=largeSensors?2:1;
+  model.mark("sensores",()=>{
+    model.box(temp,[.060,.035,.010].map(size=>size*sensorMark),"#e5b064");
+    model.box([temp[0]+.014,temp[1],temp[2]+.007],[.021,.020,.011].map(size=>size*sensorMark),"#9d6d32");
+    model.ring(vibration,[[0,.023],[.011,.023],[.011,.019],[.054,.019],[.056,.015],[.056,0]].map(ring=>ring.map(size=>size*sensorMark)),"#829ba4",12);
+    model.ring(vibration,[[.056,.014],[.065,.014],[.065,0]].map(ring=>ring.map(size=>size*sensorMark)),"#3f5256",12);
+  });
+  const airReturnY=group.area==="pre"?.76:y-.1;
+  const pastaY=group.area==="pre"?.97:y-.036;
+  route(model,[[x,pastaY,-.25],[x-.14,airReturnY,-.27],[x-.27,airReturnY,.86],[x-.25,y+.14,1.08],[x,y+.04,.89]],blue,[4,3]);
+  route(model,[[x,y,.75],[x,y,.53],[x,y-.018,.45]],hot);
+  for(const offset of [-.10,.10]) {
+    route(model,[[x,y-.018,.45],[x+offset,pastaY+.043,.34],[x+offset,pastaY,.09],[x+offset,pastaY,-.22]],hot);
+  }
+  if(currentFrame==="io") {
+    model.faces.length=0;
+    model.wires.length=0;
+    model.pins.length=0;
+  } else {
+    model.mark("ventilador",()=>model.pin([x,y+.30,1.29],"ventilador","1",active==="ventilador"?"#713e0f":amber));
+    model.mark("sensores",()=>{
+      const tempPin=[x-.26,y+.10,1.21], vibrationPin=[x+.28,y-.06,1.22];
+      model.pin(tempPin,"pt100","2",active==="pt100"?"#10383e":cyan);
+      model.pin(vibrationPin,"vibracion","3",active==="vibracion"?"#10383e":cyan);
+      if(largeSensors) {
+        model.path([temp,tempPin],cyan,1.25);
+        model.path([vibration,vibrationPin],cyan,1.25);
+      }
+    });
+  }
 
-  const adam=[-4.22,4.2,1.31], master=[-2.87,4.2,1.31];
-  const plc=[-5.55,4.2,1.31], gateway=[-1.18,4.72,1.31];
-  const twin=[.78,4.72,1.31], cloud=[2.82,4.72,1.31], training=[4.80,4.72,1.31];
-  const protection=[-6.31,3.31,1.31];
+  const drive=[-6,4.20,1.31], plc=[-4.67,4.20,1.31];
+  const adam=[-3.32,4.16,1.31], master=[-2.15,4.16,1.31];
+  const ethernet=[-.71,4.66,1.31], gateway=[.89,4.66,1.31], computer=[2.63,4.66,1.31];
+  const protection=[-5.15,2.88,1.31];
   const equipment=[
-    [plc,"variador","4"],[adam,"pt100"],[master,"vibracion"],
-    [gateway,"gateway","5"],[twin,"gemelo","6"],[cloud,"nube","7"],[training,"modelo","8"],
+    [drive,"variador","4"],[plc,"plc","5"],[adam,"pt100","2"],[master,"vibracion","3"],
+    [ethernet,"switch","6"],[gateway,"gateway","7"],[computer,"pc","8"],
     [protection,"proteccion","9"],
   ];
   const raised=([a,b,c],height)=>[a,height,c];
+  const lateral=([a,b,c],offset)=>[a+offset,b,c];
   const [cabX,cabY]=cabinet(group);
-  route(model,[temp,[x-.081,cabY,trunkZ],[cabX,cabY,trunkZ],...trunk(group).slice(1),raised(adam,3.92),adam]);
-  const offsetTrunk=trunk(group).slice(1).map(([a,b,c])=>[a,b-.047,c+.051]);
-  route(model,[vibration,[x+.078,cabY-.047,trunkZ+.051],[cabX,cabY-.047,trunkZ+.051],...offsetTrunk,raised(master,3.68),master],cyan,[4,2]);
-  const motorSupply=[x-.09,y-.20,1.24];
-  route(model,[plc,raised(plc,3.48),[x-.68,3.48,1.31],[x-.68,y-.20,1.31],motorSupply],"#647c7e",[3,4]);
-  for(const [i,start] of [plc,adam,master].entries()) {
-    const rail=4.64-i*.17;
-    route(model,[[start[0]+.33,start[1],1.31],[start[0]+.33,rail,1.31],[-1.39,rail,1.31],gateway]);
+  if(currentFrame!=="io") {
+    cable([temp,[x-.081,cabY,trunkZ],[cabX,cabY,trunkZ]]);
+    cable([vibration,[x+.078,cabY-.047,trunkZ+.051],[cabX,cabY-.047,trunkZ+.051]],cyan,[4,2]);
+    cable([...trunk(group),lateral(ethernet,-.39)]);
+    const motorSupply=[x-.09,y-.20,1.24];
+    cable([raised(drive,3.78),raised(drive,3.48),[x-.68,3.48,1.31],[x-.68,y-.20,1.31],motorSupply],"#647c7e",[3,4]);
   }
-  for(const [start,end] of [[gateway,twin],[twin,cloud],[cloud,training]]) {
-    route(model,[[start[0]+.36,start[1],1.31],[end[0]-.37,end[1],1.31]]);
+  cable([lateral(drive,.30),lateral(plc,-.44)]);
+  for(const [i,[start,edge,rail]] of [[plc,.45,4.91],[adam,.20,4.76],[master,.21,4.59]].entries()) {
+    const from=lateral(start,edge);
+    cable([from,raised(from,rail),[-1.30+i*.09,rail,1.31],lateral(ethernet,-.4)]);
   }
-  route(model,[[training[0],5.01,1.31],[training[0],5.25,1.31],[twin[0],5.25,1.31],[twin[0],5.02,1.31]],purple,[5,3]);
+  cable([lateral(ethernet,.40),lateral(gateway,-.28)]);
+  cable([lateral(gateway,.28),lateral(computer,-.47)]);
   if(active==="proteccion") {
     const supply="#c07b32";
     for(const [target,level] of [[adam,3.79],[master,3.60],[gateway,4.36]]) {
-      route(model,[protection,[protection[0],level,1.03],[target[0],level,1.03],[target[0],target[1]-.17,1.16]],supply,[4,3]);
+      cable([protection,[protection[0],level,1.03],[target[0],level,1.03],[target[0],target[1]-.17,1.16]],supply,[4,3]);
     }
   }
   for(const [point,id,number] of equipment) {
-    model.box(point,[.72,.41,.32],active===id?"#3899a0":"#a6c7ca");
-    model.box([point[0],point[1]+.03,1.49],[.48,.12,.025],"#dcebec");
-    const mark=[point[0],point[1]+.03,1.55];
-    model.pin(mark,id,number||"",active===id?"#10383e":cyan);
+    window.dibujarEquipoIoT(model,id,point,active===id);
+    model.pin([point[0]-.04,point[1]+.50,1.57],id,number,active===id?"#10383e":cyan);
   }
   return model;
 }
@@ -226,6 +327,7 @@ function selectFromCanvas(id) {
   if(selection) {
     area.value=selection.group.area;
     setFans(id);
+    focusSelectedFrame();
     select("ventilador");
   } else select(id);
 }
@@ -242,6 +344,9 @@ function select(id) {
   const [,name,detail]=elements[index];
   document.getElementById("element-title").textContent=`${name} · ${locationFor(area.value)} · ${fanId.value}`;
   document.getElementById("element-detail").textContent=detail;
+  const thermal=document.getElementById("thermal-reading");
+  thermal.hidden=currentFrame!=="air";
+  thermal.textContent=`${locationFor(area.value)} · ${fanId.value} · Ventilador → serpentín → pasta → retorno`;
   for(const button of controls.children) button.setAttribute("aria-pressed",button.dataset.item===id);
   view.show(plant(fanId.value));
 }
@@ -253,37 +358,80 @@ elements.forEach(([id,name],i)=>{
   button.addEventListener("click",()=>select(id));
   controls.append(button);
 });
-area.addEventListener("change",()=>{setFans();select(active);});
-fanId.addEventListener("change",()=>select(active));
+area.addEventListener("change",()=>{
+  setFans();
+  focusSelectedFrame();
+  select(active);
+});
+fanId.addEventListener("change",()=>{
+  focusSelectedFrame();
+  select(active);
+});
 allWiring.addEventListener("change",()=>select(active));
 const frames=[...document.querySelectorAll("[data-frame]")];
+function focusThermal() {
+  view.set({center:[-.18,.18,0],pan:[0,0],yaw:.45,pitch:.24,zoom:2.10});
+}
+function focusSelectedFrame() {
+  if(currentFrame==="air") {focusThermal();return;}
+  if(!["ventilador","sensores"].includes(plantLayer.value)||currentFrame==="io")return;
+  const {fan}=fansById.get(fanId.value);
+  view.set({center:[fan.x,fan.y,fan.z+.09],pan:[0,0],yaw:.34,pitch:.16,zoom:3.25});
+}
 function frame(name) {
+  currentFrame=name;
   for(const button of frames)button.setAttribute("aria-pressed",button.dataset.frame===name);
   if(name==="general") {
     view.reset();
-    return;
-  }
-  if(name==="pre") {
+  } else if(name==="air") {
+    focusThermal();
+  } else if(name==="io") {
+    view.set({center:[-1.68,4.0,1.31],pan:[0,0],yaw:.19,pitch:.13,zoom:1.35});
+  } else if(name==="pre") {
     if(area.value!=="pre") {
       area.value="pre";
       setFans();
     }
-    view.set({center:[-2.66,1.12,0],yaw:.40,pitch:.24,zoom:2.2});
+    view.set({center:[-2.66,1.12,0],pan:[0,0],yaw:.40,pitch:.24,zoom:2.2});
   } else {
     if(area.value==="pre") {
       area.value="3";
       setFans();
     }
-    view.set({center:[1.2,2,0],yaw:.29,pitch:.16,zoom:1.36});
+    view.set({center:[1.2,2,0],pan:[0,0],yaw:.29,pitch:.16,zoom:1.36});
   }
+  applyLayer();
   select(active);
 }
+function applyLayer() {
+  const available=currentFrame!=="air";
+  const type=available?plantLayer.value:"";
+  document.getElementById("plant-layer-control").hidden=!available;
+  document.getElementById("plant-isolate-control").hidden=!type;
+  view.highlight(type,isolateLayer.checked);
+}
+plantLayer.addEventListener("change",()=>{
+  if(plantLayer.value==="cables")allWiring.checked=true;
+  if(["ventilador","sensores"].includes(plantLayer.value)) {
+    if(currentFrame==="io")frame("general");
+    focusSelectedFrame();
+  } else {
+    frame(currentFrame);
+    return;
+  }
+  applyLayer();
+  select(active);
+});
+isolateLayer.addEventListener("change",applyLayer);
 frames.forEach(button=>button.addEventListener("click",()=>frame(button.dataset.frame)));
 document.getElementById("front").addEventListener("click",()=>view.set({yaw:0,pitch:0}));
 document.getElementById("reset").addEventListener("click",()=>frame("general"));
 document.getElementById("less").addEventListener("click",()=>view.zoom(1/1.18));
 document.getElementById("more").addEventListener("click",()=>view.zoom(1.18));
+bindPan(document.getElementById("pan"),view);
+bindFullscreen(document.getElementById("fullscreen"),canvas.closest(".viewer-panel"));
 setFans();
+applyLayer();
 select(active);
 
 const scaleField=document.getElementById("model-scale");

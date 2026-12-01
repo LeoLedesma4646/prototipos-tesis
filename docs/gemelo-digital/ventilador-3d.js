@@ -1,6 +1,6 @@
 "use strict";
 
-const {scene,orbit}=window.escena3D;
+const {scene,orbit,bindPan,bindFullscreen}=window.escena3D;
 const canvas=document.getElementById("fan-canvas");
 const view=orbit(canvas,{
   initial:{yaw:.58,pitch:.18,zoom:1},
@@ -46,59 +46,63 @@ function fan(angle) {
     model.path([[p,-1.13,-1.3],[p,-1.13,1.3]],"#cbdedd",.55);
     model.path([[-1.7,-1.13,p],[1.7,-1.13,p]],"#cbdedd",.55);
   }
-  model.ring([0,0,0],[[-.69,1.022],[-.65,1.074],[-.32,1.074],[0,1.074],[.32,1.074],[.65,1.074],[.69,1.022],[.69,1.005],[.35,1.005],[0,1.005],[-.35,1.005],[-.69,1.005],[-.69,1.022]],metal,96);
-  for(const side of [-1,1]) {
-    const z=.685*side;
-    model.ring([0,0,z],[[-.035,1.017],[-.035,1.157],[.035,1.157],[.035,1.017],[-.035,1.017]],edge,64);
-    for(let index=0;index<12;index++) {
-      const a=(index+.5)*tau/12;
-      model.ring([1.117*Math.cos(a),1.117*Math.sin(a),z+.037*side],
-        [[-.012,0],[-.012,.025],[.012,.025],[.012,0]],dark,6);
+  model.mark("carcasa",()=>{
+    model.ring([0,0,0],[[-.69,1.022],[-.65,1.074],[-.32,1.074],[0,1.074],[.32,1.074],[.65,1.074],[.69,1.022],[.69,1.005],[.35,1.005],[0,1.005],[-.35,1.005],[-.69,1.005],[-.69,1.022]],metal,96);
+    for(const side of [-1,1]) {
+      const z=.685*side;
+      model.ring([0,0,z],[[-.035,1.017],[-.035,1.157],[.035,1.157],[.035,1.017],[-.035,1.017]],edge,64);
+      for(let index=0;index<12;index++) {
+        const a=(index+.5)*tau/12;
+        model.ring([1.117*Math.cos(a),1.117*Math.sin(a),z+.037*side],
+          [[-.012,0],[-.012,.025],[.012,.025],[.012,0]],dark,6);
+      }
+      model.box([side*.84,-.63,0],[.075,.115,.86],edge);
+      model.box([side*1.02,-.19,0],[.08,.08,1.27],edge);
     }
-  }
-  model.box([0,0,-.48],[1.92,.11,.14],dark);
-  model.box([.03,.54,-.46],[.12,.93,.15],dark);
-  model.box([0,1.092,-.21],[.74,.08,.58],dark);
-  model.box([.10,1.35,-.54],[.45,.64,.11],dark);
-  for(const side of [-1,1]) {
-    model.box([side*.84,-.63,0],[.075,.115,.86],edge);
-    model.box([side*1.02,-.19,0],[.08,.08,1.27],edge);
-  }
-  model.ring([0,0,-.25],[[-.24,0],[-.24,.13],[.39,.13],[.39,0]],"#6b7778",26);
+    model.box([0,0,-.48],[1.92,.11,.14],dark);
+    model.box([.03,.54,-.46],[.12,.93,.15],dark);
+  });
 
-  const pitch=angle*tau/360;
-  for(let index=0;index<6;index++) {
-    const sweep=index*tau/6+.22;
-    const sections=[
-      [.12,.047,0],[.31,.119,.025],[.57,.151,.07],[.79,.14,.116],[.968,.093,.16],[.985,.005,.167],
-    ].map(([r,width,offset])=>Array.from({length:12},(_,i)=>{
-      const a=i*tau/12;
-      const chord=width*Math.cos(a);
-      const thickness=.12*width*Math.sin(a)+.17*width*(1-Math.cos(a)**2);
-      const t=offset+chord*Math.cos(pitch)-thickness*Math.sin(pitch);
-      const z=.12+chord*Math.sin(pitch)+thickness*Math.cos(pitch);
-      return [r*Math.cos(sweep)-t*Math.sin(sweep),r*Math.sin(sweep)+t*Math.cos(sweep),z];
-    }));
-    model.loft(sections,"#e77d2e");
-  }
-  model.ring([0,0,.16],[[-.16,.23],[.085,.23],[.14,.196],[.14,0]],"#cb651a",40);
-  model.ring([0,0,.3],[[0,.058],[.016,.052],[.016,.023],[.004,.023]],"#9baca8",20);
-  for(const x of [-.23,.23]) {
-    model.box([x,1.099,-.12],[.12,.08,.67],dark);
-    model.box([x,1.195,-.12],[.16,.08,.57],motor);
-  }
-  model.ring([0,1.442,-.12],[[-.44,0],[-.44,.244],[-.34,.285],[.25,.285],[.37,.244],[.37,0]],motor,42);
-  for(let index=0;index<14;index++) {
-    const a=index*tau/14;
-    model.box([.28*Math.cos(a),1.442+.28*Math.sin(a),-.13],[.039,.039,.54],"#87988b");
-  }
-  model.ring([0,1.442,.25],[[0,.231],[.018,.234],[.018,.19],[.008,.19]],"#65766c",40);
-  for(let i=-3;i<=3;i++) {
-    const y=i*.047, half=Math.sqrt(.18**2-y*y);
-    model.box([0,1.442+y,.271],[half*2,.014,.011],"#43574f");
-  }
-  model.box([.06,1.774,-.24],[.29,.16,.25],motor);
-  model.box([.06,1.86,-.24],[.31,.032,.27],"#99a79a");
+  model.mark("helice",()=>{
+    const pitch=angle*tau/360;
+    model.ring([0,0,-.25],[[-.24,0],[-.24,.13],[.39,.13],[.39,0]],"#6b7778",26);
+    for(let index=0;index<6;index++) {
+      const sweep=index*tau/6+.22;
+      const sections=[
+        [.12,.047,0],[.31,.119,.025],[.57,.151,.07],[.79,.14,.116],[.968,.093,.16],[.985,.005,.167],
+      ].map(([r,width,offset])=>Array.from({length:12},(_,i)=>{
+        const a=i*tau/12;
+        const chord=width*Math.cos(a);
+        const thickness=.12*width*Math.sin(a)+.17*width*(1-Math.cos(a)**2);
+        const t=offset+chord*Math.cos(pitch)-thickness*Math.sin(pitch);
+        const z=.12+chord*Math.sin(pitch)+thickness*Math.cos(pitch);
+        return [r*Math.cos(sweep)-t*Math.sin(sweep),r*Math.sin(sweep)+t*Math.cos(sweep),z];
+      }));
+      model.loft(sections,"#e77d2e");
+    }
+    model.ring([0,0,.16],[[-.16,.23],[.085,.23],[.14,.196],[.14,0]],"#cb651a",40);
+    model.ring([0,0,.3],[[0,.058],[.016,.052],[.016,.023],[.004,.023]],"#9baca8",20);
+  });
+  model.mark("motor",()=>{
+    model.box([0,1.092,-.21],[.74,.08,.58],dark);
+    model.box([.10,1.35,-.54],[.45,.64,.11],dark);
+    for(const x of [-.23,.23]) {
+      model.box([x,1.099,-.12],[.12,.08,.67],dark);
+      model.box([x,1.195,-.12],[.16,.08,.57],motor);
+    }
+    model.ring([0,1.442,-.12],[[-.44,0],[-.44,.244],[-.34,.285],[.25,.285],[.37,.244],[.37,0]],motor,42);
+    for(let index=0;index<14;index++) {
+      const a=index*tau/14;
+      model.box([.28*Math.cos(a),1.442+.28*Math.sin(a),-.13],[.039,.039,.54],"#87988b");
+    }
+    model.ring([0,1.442,.25],[[0,.231],[.018,.234],[.018,.19],[.008,.19]],"#65766c",40);
+    for(let i=-3;i<=3;i++) {
+      const y=i*.047, half=Math.sqrt(.18**2-y*y);
+      model.box([0,1.442+y,.271],[half*2,.014,.011],"#43574f");
+    }
+    model.box([.06,1.774,-.24],[.29,.16,.25],motor);
+    model.box([.06,1.86,-.24],[.31,.032,.27],"#99a79a");
+  });
   return model;
 }
 
@@ -121,4 +125,15 @@ document.getElementById("front").addEventListener("click",()=>view.set({yaw:0,pi
 document.getElementById("reset").addEventListener("click",()=>view.reset());
 document.getElementById("less").addEventListener("click",()=>view.zoom(1/1.18));
 document.getElementById("more").addEventListener("click",()=>view.zoom(1.18));
+bindPan(document.getElementById("pan"),view);
+bindFullscreen(document.getElementById("fullscreen"),canvas.closest(".fan-layout"));
+const layer=document.getElementById("fan-layer");
+const isolate=document.getElementById("fan-isolate");
+function applyLayer() {
+  document.getElementById("fan-isolate-control").hidden=!layer.value;
+  view.highlight(layer.value,isolate.checked);
+}
+layer.addEventListener("change",applyLayer);
+isolate.addEventListener("change",applyLayer);
+applyLayer();
 show(Number(document.querySelector('input[name="pitch"]:checked').value));

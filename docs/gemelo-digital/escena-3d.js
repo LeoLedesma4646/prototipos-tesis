@@ -20,9 +20,15 @@ window.escena3D = (() => {
 
   function scene() {
     const faces=[], wires=[], pins=[];
+    let layer="";
+    function mark(next,draw) {
+      const previous=layer;
+      layer=next;
+      try {draw();} finally {layer=previous;}
+    }
     function face(points,color) {
       const normal=normalized(cross(subtract(points[1],points[0]),subtract(points.at(-1),points[0])));
-      faces.push({points,color:material(color,.76+.35*Math.abs(dot(normal,light)))});
+      faces.push({points,color:material(color,.76+.35*Math.abs(dot(normal,light))),layer});
     }
     function box([x,y,z],[w,h,d],color) {
       const vertices=Array.from({length:8},(_,i)=>[x+(i&1?w/2:-w/2),y+(i&2?h/2:-h/2),z+(i&4?d/2:-d/2)]);
@@ -41,9 +47,9 @@ window.escena3D = (() => {
         for(let i=0;i<a.length;i++) { const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],color); }
       }
     }
-    function path(points,color,width=2,dash=[]) { wires.push({points,color,width,dash}); }
-    function pin(point,id,label,color) { pins.push({point,id,label,color}); }
-    return {faces,wires,pins,face,box,ring,loft,path,pin};
+    function path(points,color,width=2,dash=[]) { wires.push({points,color,width,dash,layer}); }
+    function pin(point,id,label,color) { pins.push({point,id,label,color,layer}); }
+    return {faces,wires,pins,face,box,ring,loft,path,pin,mark};
   }
 
   function depthLayer() {
@@ -106,8 +112,9 @@ window.escena3D = (() => {
   function orbit(canvas,{initial,span,center=[0,0,0],onSelect=()=>{}}) {
     const ctx=canvas.getContext('2d');
     const layer=depthLayer();
-    initial={...initial,center};
+    initial={...initial,center,pan:[0,0]};
     let view={...initial}, geometry=scene(), pointer, width, height, hits=[];
+    let panMode=false, scale=1, highlight="", isolate=false;
     let request=0;
     function render() {
       request=0;
@@ -121,18 +128,30 @@ window.escena3D = (() => {
       ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
       ctx.clearRect(0,0,width,height);
       const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw), cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
-      const scale=Math.min(width/span[0],height/span[1])*view.zoom;
+      scale=Math.min(width/span[0],height/span[1])*view.zoom;
       function project(point) {
         const [x,y,z]=subtract(point,view.center);
         const horizontal=cy*x+sy*z, depth=-sy*x+cy*z;
-        return [width/2+horizontal*scale,height/2-(cp*y-sp*depth)*scale,sp*y+cp*depth];
+        return [width/2+(horizontal+view.pan[0])*scale,height/2+(view.pan[1]-cp*y+sp*depth)*scale,sp*y+cp*depth];
       }
       function stroke(points,color,lineWidth,dash=[]) {
         ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.setLineDash(dash);
         ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
       }
-      for(const wire of geometry.wires.filter(w=>w.width<1)) stroke(wire.points.map(project),wire.color,wire.width,wire.dash);
-      const faces=geometry.faces.map(({points,color})=>({points:points.map(project),color}));
+      const prominent=element=>!highlight||element.layer===highlight;
+      const visible=element=>!isolate||prominent(element);
+      function drawWire(wire) {
+        ctx.globalAlpha=prominent(wire)?1:.17;
+        const strokeWidth=highlight&&prominent(wire)?wire.width*1.42:wire.width;
+        stroke(wire.points.map(project),wire.color,strokeWidth,wire.dash);
+        ctx.globalAlpha=1;
+      }
+      for(const wire of geometry.wires.filter(w=>w.width<1&&visible(w))) drawWire(wire);
+      const muted=[224,235,234];
+      const faces=geometry.faces.filter(visible).map(face=>({
+        points:face.points.map(project),
+        color:prominent(face)?face.color:face.color.map((value,index)=>Math.round(.23*value+.77*muted[index])),
+      }));
       if(!layer?.(faces,ctx,canvas,width,height)) {
         for(const face of faces)face.depth=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
         faces.sort((a,b)=>a.depth-b.depth);
@@ -142,8 +161,8 @@ window.escena3D = (() => {
         }
       }
       ctx.lineJoin='round';ctx.lineCap='round';
-      for(const wire of geometry.wires.filter(w=>w.width>=1)) stroke(wire.points.map(project),wire.color,wire.width,wire.dash);
-      hits=geometry.pins.map(pin=>{
+      for(const wire of geometry.wires.filter(w=>w.width>=1&&visible(w))) drawWire(wire);
+      hits=geometry.pins.filter(prominent).map(pin=>{
         const [x,y]=project(pin.point), r=pin.label?11:7;
         if(!pin.color)return {x,y,id:pin.id,radius:9};
         ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=pin.color;ctx.fill();
@@ -155,48 +174,126 @@ window.escena3D = (() => {
       });
     }
     function schedule() { if(!request)request=window.requestAnimationFrame(render); }
+    const boundZoom=value=>Math.max(.65,Math.min(4,value));
     function set(next) {
       view={...view,...next};
       view.pitch=Math.max(-1.36,Math.min(1.36,view.pitch));
-      view.zoom=Math.max(.65,Math.min(2.3,view.zoom));
+      view.zoom=boundZoom(view.zoom);
       schedule();
     }
-    function zoom(factor) {set({zoom:view.zoom*factor});}
+    function zoom(factor,anchor) {
+      const level=boundZoom(view.zoom*factor);
+      if(!anchor) {set({zoom:level});return;}
+      const targetScale=scale*level/view.zoom;
+      set({zoom:level,pan:view.pan.map((offset,i)=>offset+anchor[i]*(1/targetScale-1/scale))});
+    }
+    function pan(dx,dy) {
+      set({pan:[view.pan[0]+dx/scale,view.pan[1]+dy/scale]});
+    }
+    function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
     canvas.addEventListener('pointerdown',event=>{
-      if(event.button!==0)return;
+      if(pointer||![0,1,2].includes(event.button))return;
+      event.preventDefault();
       canvas.focus({preventScroll:true});
-      pointer={id:event.pointerId,x:event.clientX,y:event.clientY,moved:0};
+      const forceOrbit=event.button===2||(event.button===1&&event.shiftKey);
+      pointer={
+        id:event.pointerId,x:event.clientX,y:event.clientY,moved:0,forceOrbit,
+        pan:!forceOrbit&&(event.button===1||panMode||modified(event)),click:event.button===0&&!modified(event)&&!panMode,
+      };
       canvas.classList.add('dragging');
+      canvas.classList.toggle('panning',pointer.pan);
     });
     window.addEventListener('pointermove',event=>{
       if(pointer?.id!==event.pointerId)return;
       const dx=event.clientX-pointer.x, dy=event.clientY-pointer.y;
       pointer.x=event.clientX;pointer.y=event.clientY;pointer.moved+=Math.hypot(dx,dy);
-      set({yaw:view.yaw+dx*.008,pitch:view.pitch+dy*.008});
+      pointer.pan=pointer.pan||(!pointer.forceOrbit&&modified(event));
+      if(pointer.pan) {
+        canvas.classList.add('panning');
+        pan(dx,dy);
+      } else set({yaw:view.yaw+dx*.008,pitch:view.pitch+dy*.008});
     });
     function end(event) {
       if(pointer?.id!==event.pointerId)return;
-      if(event.type==='pointerup' && pointer.moved<4) {
+      if(event.type==='pointerup' && pointer.click && pointer.moved<4) {
         const rect=canvas.getBoundingClientRect();
         const nearest=hits.map(hit=>({...hit,distance:Math.hypot(hit.x-event.clientX+rect.left,hit.y-event.clientY+rect.top)}))
           .filter(hit=>hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
         if(nearest)onSelect(nearest.id);
       }
-      pointer=undefined;canvas.classList.remove('dragging');
+      pointer=undefined;canvas.classList.remove('dragging','panning');
     }
     window.addEventListener('pointerup',end);
     window.addEventListener('pointercancel',end);
+    canvas.addEventListener('contextmenu',event=>event.preventDefault());
+    canvas.addEventListener('wheel',event=>{
+      if(!event.deltaY)return;
+      event.preventDefault();
+      const rect=canvas.getBoundingClientRect();
+      const units=event.deltaMode===1?16:event.deltaMode===2?height:1;
+      const change=Math.max(-150,Math.min(150,event.deltaY*units));
+      zoom(Math.exp(-change*.002),[event.clientX-rect.left-width/2,event.clientY-rect.top-height/2]);
+    },{passive:false});
     canvas.addEventListener('keydown',event=>{
       const changes={ArrowLeft:{yaw:view.yaw-.14},ArrowRight:{yaw:view.yaw+.14},ArrowUp:{pitch:view.pitch-.11},ArrowDown:{pitch:view.pitch+.11},Home:initial};
-      if(changes[event.key])set(changes[event.key]);
+      const shifts={ArrowLeft:[-22,0],ArrowRight:[22,0],ArrowUp:[0,-22],ArrowDown:[0,22]};
+      if(shifts[event.key]&&(panMode||modified(event)))pan(...shifts[event.key]);
+      else if(changes[event.key])set(changes[event.key]);
       else if(event.key==='+'||event.key==='=')zoom(1.18);
       else if(event.key==='-')zoom(1/1.18);
       else return;
       event.preventDefault();
     });
     new ResizeObserver(schedule).observe(canvas);
-    return {show(next){geometry=next;schedule();},set,zoom,reset(){set(initial);}};
+    return {
+      show(next){geometry=next;schedule();},set,zoom,reset(){set(initial);},
+      setPanMode(active){panMode=active;canvas.classList.toggle('pan-mode',active);},
+      highlight(layer,alone){highlight=layer;isolate=alone;schedule();},
+    };
   }
 
-  return {scene,orbit};
+  function bindPan(button,view) {
+    button.addEventListener("click",()=>{
+      const enabled=button.getAttribute("aria-pressed")!=="true";
+      button.setAttribute("aria-pressed",String(enabled));
+      view.setPanMode(enabled);
+    });
+  }
+
+  function bindFullscreen(button,panel) {
+    const root=document.documentElement;
+    let expanded=false;
+    function active() {return expanded||document.fullscreenElement===panel;}
+    function sync() {
+      const value=active();
+      button.setAttribute("aria-pressed",String(value));
+      const label=value?"Salir de pantalla completa":"Pantalla completa";
+      button.setAttribute("aria-label",label);
+      button.title=label;
+      button.querySelector("span").textContent=value?"↙":"⛶";
+    }
+    function fallback(show) {
+      expanded=show;
+      panel.classList.toggle("expanded-view",show);
+      root.classList.toggle("viewer-expanded",show);
+      sync();
+    }
+    button.addEventListener("click",async()=>{
+      if(document.fullscreenElement===panel) {await document.exitFullscreen();return;}
+      if(expanded) {fallback(false);return;}
+      if(document.fullscreenEnabled&&panel.requestFullscreen) {
+        try {await panel.requestFullscreen();return;} catch {/* Algunos marcos no conceden pantalla completa. */}
+      }
+      fallback(true);
+    });
+    document.addEventListener("fullscreenchange",sync);
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&expanded) {
+        fallback(false);
+        button.focus({preventScroll:true});
+      }
+    });
+  }
+
+  return {scene,orbit,bindPan,bindFullscreen};
 })();

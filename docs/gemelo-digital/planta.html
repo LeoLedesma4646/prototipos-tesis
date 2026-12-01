@@ -7,10 +7,11 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=metrado-optimizado">
-  <script defer src="escena-3d.js"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pantalla-capas">
+  <script defer src="escena-3d.js?v=pantalla-capas"></script>
+  <script defer src="planta-equipos-3d.js?v=1"></script>
   <script defer src="planta-cableado.js?v=metrado-optimizado"></script>
-  <script defer src="planta-3d.js?v=metrado-optimizado"></script>
+  <script defer src="planta-3d.js?v=pantalla-capas"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -50,32 +51,48 @@
         </div>
         <div class="view-tools" aria-label="Controles de la vista">
           <button class="button secondary" type="button" id="front">Frontal</button>
+          <button class="button secondary" type="button" id="pan" aria-pressed="false">Panear</button>
           <button class="button secondary" type="button" id="reset">Restablecer</button>
           <button class="button secondary zoom" type="button" id="less" aria-label="Alejar">−</button>
           <button class="button secondary zoom" type="button" id="more" aria-label="Acercar">+</button>
+          <button class="button secondary full-view" type="button" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
         </div>
       </div>
       <div class="process-labels" aria-label="Encuadre de la planta">
         <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
         <button type="button" data-frame="pre" aria-pressed="false">Presecado · 10</button>
         <button type="button" data-frame="sec" aria-pressed="false">Secado · 40 en 5 pisos</button>
+        <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
+        <button type="button" data-frame="io" aria-pressed="false">Equipos IoT</button>
+        <label class="layer-control" id="plant-layer-control">
+          <span>Resaltar</span>
+          <select id="plant-layer" aria-label="Resaltar capa en la línea">
+            <option value="">Todo</option>
+            <option value="cables">Cableado</option>
+            <option value="sensores">Sensores</option>
+            <option value="ventilador">Ventilador seleccionado</option>
+          </select>
+        </label>
+        <label class="wiring-toggle" id="plant-isolate-control" hidden><input type="checkbox" id="plant-isolate">Ocultar el resto</label>
       </div>
+      <p class="viewer-instructions">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
+      <p id="thermal-reading" class="viewer-instructions thermal-reading" hidden></p>
       <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar. Los elementos numerados también se pueden seleccionar con los botones bajo el modelo.">
         La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
       </canvas>
       <div class="view-legend">
         <span><i class="swatch product"></i>Recorrido de la pasta</span>
-        <span><i class="swatch air"></i>Circulación de aire en presecado</span>
-        <span><i class="swatch coil"></i>Serpentines de agua caliente</span>
+        <span><i class="swatch air"></i>Aire de retorno</span>
+        <span><i class="swatch hot-air"></i>Aire caliente hacia la pasta</span>
+        <span><i class="swatch coil"></i>Serpentines con agua caliente</span>
         <span><i class="swatch signals"></i>Datos de sensores y PLC</span>
         <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
-        <span><i class="swatch feedback"></i>Retorno del modelo</span>
         <span><i class="swatch housing"></i>Alimentación del motor</span>
       </div>
     </section>
     <section class="panel network-panel" aria-labelledby="network-heading">
       <div>
-        <h2 id="network-heading">Conexiones del piloto</h2>
+        <h2 id="network-heading">Equipos físicos y conexiones del piloto</h2>
         <div id="connections" class="network-controls"></div>
       </div>
       <div class="network-detail" role="status">
@@ -126,9 +143,13 @@
       <p>El reparto de 50 ventiladores se aproxima con las cañas simultáneas de ambas cámaras. En presecado, 50 × 250 ÷ 1 200 = 10,4, redondeado a 10. En secado, 50 × 950 ÷ 1 200 = 39,6, redondeado a 40 y distribuido en ocho por piso.</p>
       <p>El conteo de esta propuesta abarca presecado y secado. Queda por verificar el inventario de equipos en humidificado y enfriado, así como la posición de los ventiladores y las bandejas en planta.</p>
       <p>El piloto instrumenta un ventilador. Para escalar a 50 se dimensionarán los módulos de adquisición, los puertos y los gabinetes por zona. Las señales de los sensores llegan al gabinete de zona y los datos viajan por la red industrial hasta la pasarela.</p>
-      <p>Los ventiladores impulsan aire a través de serpentines alimentados con agua caliente en presecado y secado. El recorrido del aire y los intercambiadores del dibujo representan ese principio de funcionamiento.</p>
+      <p>El corte muestra el orden de la circulación propuesta en ambas cámaras. El ventilador mueve aire, el aire cruza la batería aleteada de agua caliente y luego pasa por la pasta colgada. El agua circula dentro de los tubos. Las dimensiones del intercambiador y su posición en la Pavan instalada quedan por verificar.</p>
+      <p>El PLC y el variador se ilustran como equipos de referencia. El modelo instalado se confirmará en planta.</p>
       <div class="source-links">
         <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>
+        <a href="https://d3fm6mi9os3i9d.cloudfront.net/products/brochure/Pavan_dry_pasta_ENG_4.pdf#page=16" target="_blank" rel="noopener">Diagrama de recirculación de Pavan</a>
+        <a href="https://patents.google.com/patent/EP4239268A1/en" target="_blank" rel="noopener">Referencia de Fava sobre intercambio y secado</a>
+        <a href="https://tableeditor.cicservice.siemens.com/teddatasheet/?caller=documentservice&amp;format=PDF&amp;language=en&amp;mlfbs=6ES7647-0BA00-0YA2" target="_blank" rel="noopener">Ficha SIMATIC IOT2050</a>
       </div>
     </section>
   </main>

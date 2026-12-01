@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10343a">
+  <title>Línea Pavan 3D · Gemelo digital</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vistas-3d.css">
+  <script defer src="escena-3d.js"></script>
+  <script defer src="planta-3d.js"></script>
+</head>
+<body class="vistas-3d">
+  <header class="bar">
+    <div class="shell bar-inner">
+      <a href="./" class="brand"><span class="brand-symbol" aria-hidden="true">M</span>Gemelo digital</a>
+      <nav class="view-nav" aria-label="Vistas del gemelo digital">
+        <a href="./">Demostración</a>
+        <a href="ventilador.html">Ventilador 3D</a>
+        <a href="planta.html" aria-current="page">Línea 3D</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="mode">Propuesta de instrumentación · Distribución referencial</p>
+        <h1>Línea Pavan Multi-Tier 3D</h1>
+        <p class="muted">50 ventiladores en el alcance. Selecciona un equipo para seguir sus cables y sus datos hasta el gemelo digital.</p>
+      </div>
+    </section>
+    <section class="panel viewer-panel" aria-labelledby="plant-heading">
+      <div class="viewer-top">
+        <div class="view-locations">
+          <h2 id="plant-heading">Ventilador y cableado</h2>
+          <div class="view-tools">
+            <select id="area" aria-label="Ubicación del ventilador">
+              <option value="pre">Presecado</option>
+              <option value="1">Secado · Piso 1</option>
+              <option value="2">Secado · Piso 2</option>
+              <option value="3">Secado · Piso 3</option>
+              <option value="4">Secado · Piso 4</option>
+              <option value="5">Secado · Piso 5</option>
+            </select>
+            <select id="fan-id" aria-label="Identificador del ventilador"></select>
+            <label class="wiring-toggle"><input type="checkbox" id="all-wiring">Mostrar los 50 ramales</label>
+          </div>
+        </div>
+        <div class="view-tools" aria-label="Controles de la vista">
+          <button class="button secondary" type="button" id="front">Frontal</button>
+          <button class="button secondary" type="button" id="reset">Restablecer</button>
+          <button class="button secondary zoom" type="button" id="less" aria-label="Alejar">−</button>
+          <button class="button secondary zoom" type="button" id="more" aria-label="Acercar">+</button>
+        </div>
+      </div>
+      <div class="process-labels" aria-label="Encuadre de la planta">
+        <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
+        <button type="button" data-frame="pre" aria-pressed="false">Presecado · 10</button>
+        <button type="button" data-frame="sec" aria-pressed="false">Secado · 40 en 5 pisos</button>
+      </div>
+      <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar. Los elementos numerados también se pueden seleccionar con los botones bajo el modelo.">
+        La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
+      </canvas>
+      <div class="view-legend">
+        <span><i class="swatch product"></i>Recorrido de la pasta</span>
+        <span><i class="swatch air"></i>Circulación de aire en presecado</span>
+        <span><i class="swatch signals"></i>Datos de sensores y PLC</span>
+        <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
+        <span><i class="swatch feedback"></i>Retorno del modelo</span>
+        <span><i class="swatch housing"></i>Alimentación del motor</span>
+      </div>
+    </section>
+    <section class="panel network-panel" aria-labelledby="network-heading">
+      <div>
+        <h2 id="network-heading">Conexiones del piloto</h2>
+        <div id="connections" class="network-controls"></div>
+      </div>
+      <div class="network-detail" role="status">
+        <h3 id="element-title"></h3>
+        <p id="element-detail"></p>
+      </div>
+    </section>
+    <section class="panel evidence-panel">
+      <h2>Configuración de referencia</h2>
+      <p>El reparto propuesto comprende 10 ventiladores en presecado y 8 por piso en el secador. Los identificadores del modelo, la posición de los equipos y el recorrido de bandejas se validarán en planta.</p>
+      <p>El piloto instrumenta un ventilador. Para escalar a 50 se dimensionarán los módulos de adquisición, los puertos y los gabinetes por zona. Las señales de los sensores llegan al gabinete de zona y los datos viajan por la red industrial hasta la pasarela.</p>
+      <div class="source-links">
+        <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

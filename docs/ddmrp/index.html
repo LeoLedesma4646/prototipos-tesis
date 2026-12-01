@@ -20,7 +20,7 @@
   </header>
   <main class="shell">
     <header class="intro">
-      <div><p class="mode" id="mode"></p><h1>Buffer de harina P1</h1><p class="muted">Harina para spaghetti · planificación y reposición antes del cernido</p></div>
+      <div><p class="mode" id="mode"></p><h1>Buffer de harina P1</h1><p class="muted">Harina para pasta larga · planificación y reposición antes del cernido</p></div>
       <div class="actions monitor-only"><span id="connection" class="connection">Datos de prueba</span><button id="sensor" type="button" hidden></button><button class="button" id="settings" type="button">Ajustar buffer</button></div>
     </header>
     <p id="message" class="message" role="status" hidden></p>
@@ -28,7 +28,7 @@
       <div class="actions"><button id="play" class="button primary" type="button">Reproducir</button><button id="reset" class="button secondary" type="button">Reiniciar</button><button id="milestone" class="button secondary" type="button">Siguiente hito</button></div>
       <label class="timeline">Mes simulado <output id="hour"></output><input id="seek" type="range" min="0" max="2880" value="0"><small id="playback-rate">8 h simuladas por segundo · 30 días en 90 segundos.</small></label>
       <label class="scenario">Escenario
-        <select id="scenario"><option value="normal">Reposición normal</option><option value="delayed">Molino sin confirmar</option><option value="quality">Retención y pico de demanda</option></select>
+        <select id="scenario"><option value="delayed" selected>Molino sin confirmar</option><option value="normal">Reposición normal</option><option value="quality">Retención y pico de demanda</option></select>
       </label>
       <label class="speed">Velocidad
         <select id="speed"><option value="4">4 h/s</option><option value="8" selected>8 h/s</option><option value="12">12 h/s</option></select>

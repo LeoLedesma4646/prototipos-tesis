@@ -158,9 +158,11 @@ function plant(currentId) {
 
   for(const group of fanGroups) {
     const left=group.fans[0].x-.1;
+    const right=group.fans.at(-1).x+.1;
     const color=group.fans.some(fan=>fan.id===currentId)?"#719fab":"#a1b4bc";
-    model.box([(left+group.right)/2,group.trayY,trunkZ],[group.right-left,.047,.087],color);
-    model.path([[left,group.trayY,trunkZ],cabinet(group)],tray,1.15);
+    model.box([(left+right)/2,group.trayY,trunkZ],[right-left,.047,.087],color);
+    model.path([[left,group.trayY,trunkZ],[right,group.trayY,trunkZ]],tray,1.15);
+    model.path(trunk(group).slice(0,2),tray,1.15);
     model.box(cabinet(group),[.15,.23,.16],color);
     for(const fan of group.fans) {
       sampleFan(fan,fan.id===currentId);
@@ -191,8 +193,9 @@ function plant(currentId) {
   ];
   const raised=([a,b,c],height)=>[a,height,c];
   const [cabX,cabY]=cabinet(group);
-  route(model,[temp,[x-.081,cabY,trunkZ],[cabX,cabY,trunkZ],[cabX,3.92,trunkZ],raised(adam,3.92),adam]);
-  route(model,[vibration,[x+.078,cabY-.047,trunkZ],[cabX-.035,cabY-.047,trunkZ],[cabX-.035,3.68,trunkZ],raised(master,3.68),master],cyan,[4,2]);
+  route(model,[temp,[x-.081,cabY,trunkZ],[cabX,cabY,trunkZ],...trunk(group).slice(1),raised(adam,3.92),adam]);
+  const offsetTrunk=trunk(group).slice(1).map(([a,b,c])=>[a,b-.047,c+.051]);
+  route(model,[vibration,[x+.078,cabY-.047,trunkZ+.051],[cabX,cabY-.047,trunkZ+.051],...offsetTrunk,raised(master,3.68),master],cyan,[4,2]);
   const motorSupply=[x-.09,y-.20,1.24];
   route(model,[plc,raised(plc,3.48),[x-.68,3.48,1.31],[x-.68,y-.20,1.31],motorSupply],"#647c7e",[3,4]);
   for(const [i,start] of [plc,adam,master].entries()) {
@@ -284,34 +287,10 @@ setFans();
 select(active);
 
 const scaleField=document.getElementById("model-scale");
-const metering=document.getElementById("metrado-body");
+const gateways=document.getElementById("gateway-count");
 const format=new Intl.NumberFormat("es-PE");
-function renderMetering() {
-  const scale=scaleField.valueAsNumber;
-  if(!scaleField.validity.valid||!Number.isFinite(scale))return;
-  const {pilot,rollout}=summarize(scale);
-  const metres=value=>value===undefined?"Reubicar módulos":`${format.format(value)} m`;
-  const total=scope=>scope.io===undefined?undefined:scope.rtd+scope.io+scope.m12d+scope.rj45+scope.dc;
-  const rows=[
-    ["Pt100 de tres hilos",1,50],
-    ["Acelerómetro VVB001",1,50],
-    ["ADAM-6015 · 7 canales RTD",1,rollout.adam],
-    ["AL1350 · 4 puertos IO-Link",1,rollout.al],
-    ["Pasarela SIMATIC IOT2050",pilot.gateway,rollout.gateway],
-    ["PLC nuevo · sujeto a inventario",0,0],
-    ["Switch industrial",pilot.switches,rollout.switches],
-    ["Gabinete de zona y central",2,7],
-    ["Fuente aislada 24 V CC · existente o nueva",2,7],
-    ["Salidas 24 V CC protegidas individualmente",4,33],
-    ["RTD · 3 hilos apantallados",metres(pilot.rtd),metres(rollout.rtd)],
-    ["IO-Link · M12 A",metres(pilot.io),metres(rollout.io)],
-    ["Ethernet blindado · M12 D/RJ45",metres(pilot.m12d),metres(rollout.m12d)],
-    ["Ethernet blindado · RJ45/RJ45",metres(pilot.rj45),metres(rollout.rj45)],
-    ["Alimentación auxiliar · 24 V CC",metres(pilot.dc),metres(rollout.dc)],
-    ["Total de tramos de cable",pilot.cables,rollout.cables],
-    ["Total de cable estimado",metres(total(pilot)),metres(total(rollout))],
-  ];
-  metering.replaceChildren(...rows.map(([name,...values])=>{
+function showTable(id,rows) {
+  document.getElementById(id).replaceChildren(...rows.map(([name,...values])=>{
     const row=document.createElement("tr"), heading=document.createElement("th");
     heading.scope="row";
     heading.textContent=name;
@@ -319,9 +298,48 @@ function renderMetering() {
     for(const value of values)row.insertCell().textContent=value;
     return row;
   }));
+}
+function renderMetering() {
+  const scale=scaleField.valueAsNumber;
+  if(!scaleField.validity.valid||!Number.isFinite(scale))return;
+  const {pilot,rollout,zone,ioParts}=summarize(scale,Number(gateways.value));
+  const metres=value=>value===undefined?"Reubicar módulos":`${format.format(value)} m`;
+  const total=scope=>scope.io===undefined?undefined:scope.rtd+scope.io+scope.m12d+scope.rj45+scope.dc;
+  const cables=scope=>Object.values(scope.counts).reduce((sum,count)=>sum+count,0);
+  const cable=(scope,type)=>`${scope.counts[type]} · ${metres(scope[type])}`;
+  showTable("metrado-body",[
+    ["Pt100 de tres hilos",1,50],
+    ["Acelerómetro VVB001",1,50],
+    ["ADAM-6015 · 7 canales RTD",1,rollout.adam],
+    ["AL1350 · 4 puertos IO-Link",1,rollout.al],
+    ["Pasarela SIMATIC IOT2050",pilot.gateway,rollout.gateway],
+    ["PLC nuevo · sujeto a inventario",0,0],
+    ["Switch industrial",pilot.switches,rollout.switches],
+    ["Gabinete o espacio autorizado",1,7],
+    ["Fuente aislada 24 V CC · existente o nueva",1,7],
+    ["Salidas 24 V CC protegidas individualmente",pilot.protect,rollout.protect],
+    ["DPS en cuadro y protección de picos en 24 V CC", "Verificar", "Verificar"],
+    ["RTD · 3 hilos apantallados",cable(pilot,"rtd"),cable(rollout,"rtd")],
+    ["IO-Link · M12 A",cable(pilot,"io"),cable(rollout,"io")],
+    ["Ethernet blindado · M12 D/RJ45",cable(pilot,"m12d"),cable(rollout,"m12d")],
+    ["Ethernet blindado · RJ45/RJ45",cable(pilot,"rj45"),cable(rollout,"rj45")],
+    ["Alimentación auxiliar · 24 V CC",cable(pilot,"dc"),cable(rollout,"dc")],
+    ["Total de tramos de cable",cables(pilot),cables(rollout)],
+    ["Total de cable estimado",metres(total(pilot)),metres(total(rollout))],
+  ]);
+  showTable("metrado-zones",zone.map(({group,sensorCount,rtd,io,uplink})=>[
+    locationFor(group.area),sensorCount,metres(rtd),
+    metres(io.includes(undefined)?undefined:io.reduce((sum,length)=>sum+length,0)),metres(uplink),
+  ]));
+  const stock=ioParts.filter(({count})=>count).map(({m,count})=>`${count} de ${m} m`).join(", ");
+  document.getElementById("metrado-stock").textContent=`Cables IO-Link para 50 ventiladores por largo de compra. ${stock}.`;
+  document.getElementById("gateway-note").textContent=rollout.gateway===2
+    ? "Captura dividida entre presecado y pisos 1–2 (26 ventiladores) y pisos 3–5 (24). La segunda pasarela suma un enlace Ethernet y una salida protegida."
+    : "La base usa una IOT2050 y el PLC existente si expone las señales. Prueba la carga con 50 equipos antes de cotizar una segunda pasarela.";
   document.getElementById("metrado-notice").textContent=rollout.ioOut
     ? `${rollout.ioOut} ramales superarían el límite de 20 m de IO-Link con la reserva. Acerca los maestros a estos ventiladores antes de cotizar.`
-    : "El metrado prevé 1,5 m de salida y terminación por recorrido y 20 % de reserva. Los tramos IO-Link se redondean a longitudes comerciales de hasta 20 m.";
+    : "Cada tipo de cable indica tramos y metros. Los recorridos del plano usan 0,75 m para salida y terminación y 10 % de reserva. Revisa los cables aprovechables antes de comprar.";
 }
 scaleField.addEventListener("input",renderMetering);
+gateways.addEventListener("change",renderMetering);
 renderMetering();

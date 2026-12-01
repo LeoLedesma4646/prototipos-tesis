@@ -7,10 +7,10 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css">
+  <link rel="stylesheet" href="vistas-3d.css?v=metrado-optimizado">
   <script defer src="escena-3d.js"></script>
-  <script defer src="planta-cableado.js"></script>
-  <script defer src="planta-3d.js"></script>
+  <script defer src="planta-cableado.js?v=metrado-optimizado"></script>
+  <script defer src="planta-3d.js?v=metrado-optimizado"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -88,7 +88,12 @@
       <p>Estimación a partir del recorrido 3D. El piloto corresponde a un ventilador representativo del piso 3. Ajusta la escala tras medir un tramo de referencia en planta.</p>
       <div class="metrado-controls">
         <label for="model-scale">Metros por unidad del plano 3D</label>
-        <input type="number" id="model-scale" min="1" max="6" step="0.1" value="3">
+        <input type="number" id="model-scale" min="0.5" max="10" step="0.1" value="3">
+        <label for="gateway-count">Pasarelas para 50 ventiladores</label>
+        <select id="gateway-count">
+          <option value="1">1 · escenario base</option>
+          <option value="2">2 · captura dividida</option>
+        </select>
       </div>
       <div class="metrado-table" tabindex="0" aria-label="Tabla de cantidades y metraje">
         <table>
@@ -97,7 +102,18 @@
         </table>
       </div>
       <p id="metrado-notice" role="status"></p>
-      <p>Se propone una pasarela IOT2050 y un PLC existente si ya expone las señales. Se verifica la carga con los 50 motores antes del despliegue. Si se requiere dividir la captura por capacidad o disponibilidad, se añade una segunda pasarela.</p>
+      <details class="metrado-detail">
+        <summary>Desglose de cables por zona y longitud</summary>
+        <div class="metrado-table" tabindex="0" aria-label="Metraje por zona">
+          <table>
+            <thead><tr><th scope="col">Zona</th><th scope="col">Ventiladores</th><th scope="col">RTD</th><th scope="col">IO-Link</th><th scope="col">Troncal Ethernet</th></tr></thead>
+            <tbody id="metrado-zones"></tbody>
+          </table>
+        </div>
+        <p id="metrado-stock"></p>
+      </details>
+      <p id="gateway-note"></p>
+      <p>El piloto concentra módulos, switch y pasarela en un gabinete próximo al motor. La troncal se conecta a un puerto de red de planta, sujeto a disponibilidad.</p>
       <p>Los tramos de potencia de los variadores, el alimentador de los gabinetes y las bandejas existentes se verifican por separado. Se valida temperatura del sensor VVB001, ruta de instalación y espacio de gabinete antes de cotizar.</p>
       <div class="source-links">
         <a href="https://www.ifm.com/gb/en/product/AL1350" target="_blank" rel="noopener">Ficha AL1350</a>

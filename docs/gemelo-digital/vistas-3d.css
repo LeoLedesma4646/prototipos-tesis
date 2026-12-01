@@ -62,6 +62,9 @@
 .source-links { display: flex; flex-wrap: wrap; gap: .38rem 1rem; margin-top: .55rem; }
 .metrado-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .7rem 0; }
 .metrado-controls input { width: 6rem; min-height: 34px; }
+.metrado-controls select { width: auto; min-height: 34px; }
+.metrado-detail { margin-block: .65rem; }
+.metrado-detail summary { font-weight: 650; color: var(--accent); }
 .metrado-table { overflow-x: auto; }
 .metrado-table table { width: 100%; min-width: 320px; border-collapse: collapse; }
 .metrado-table th, .metrado-table td { padding: .35rem; text-align: left; border-bottom: 1px solid #dbe7e7; }

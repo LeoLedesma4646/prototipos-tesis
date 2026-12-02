@@ -47,6 +47,13 @@
 }
 .layer-control select { width: auto; max-width: 100%; min-height: 32px; padding: .3rem .43rem; font-size: .82rem; }
 .viewer-layer { display: flex; flex-wrap: wrap; align-items: center; gap: .42rem; margin: 0 0 .48rem; }
+.selection-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem .55rem; font-size: .80rem; color: var(--muted); }
+.selection-tools .button { min-height: 30px; padding: .27rem .52rem; font-size: .79rem; }
+.touch-guide { display: none; }
+@media (pointer: coarse) {
+  .mouse-guide { display: none; }
+  .touch-guide { display: block; }
+}
 .fan-canvas { height: clamp(270px, 37vw, 410px); }
 .plant-canvas { height: clamp(230px, 35vw, 410px); }
 .view-legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin: .75rem .25rem .15rem; color: var(--muted); font-size: .8rem; }

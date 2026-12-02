@@ -419,7 +419,7 @@ function plant(currentId) {
 }
 
 function selectFromCanvas(id) {
-  if(!id||id===inspected) {clearInspection();return;}
+  if(!id||inspector.has(id)) {clearInspection(id);return;}
   const selection=fansById.get(id);
   if(selection) {
     area.value=selection.group.area;
@@ -429,8 +429,12 @@ function selectFromCanvas(id) {
   } else inspect(id,id);
 }
 
-function clearInspection() {
-  resetInspector();
+function clearInspection(id) {
+  if(id&&inspector.multi()) {
+    inspector.remove(id);
+    if(id!==inspected)return;
+    inspected="";
+  } else resetInspector();
   active="";
   select(active);
 }
@@ -478,7 +482,9 @@ function deviceDetail(id,route) {
     if(module) {
       const rtd=id.startsWith("RTD");
       return [`${id} · ${rtd?"ADAM-6015":"AL1350"}`,
-        `${module.fans.length} de ${module.capacity} ${rtd?"entradas":"puertos IO-Link"} ocupados · ${module.fans.join(", ")} · ${zone.switchId} P${module.switchPort}.`,
+        rtd
+          ? `${module.fans.length} de ${module.capacity} entradas ocupadas · ${module.fans.join(", ")} · ${zone.switchId} P${module.switchPort}.`
+          : `${module.fans.length} de 4 puertos IO-Link ocupados (X01–X04). X21 y X22 son Ethernet. X31 es la alimentación a 24 V. ${module.fans.join(", ")} · ${zone.switchId} P${module.switchPort}.`,
         `${rtd?"Advantech ADAM-6015":"ifm AL1350"} · ${id}`,rtd?"Acondicionador de señal de temperatura":"Concentrador de acelerómetros"];
     }
   }
@@ -603,13 +609,15 @@ function frame(name) {
   select(active);
 }
 function applyLayer() {
-  const available=currentFrame!=="air";
-  const type=available?plantLayer.value:"";
-  document.getElementById("plant-layer-control").hidden=!available;
+  for(const option of plantLayer.options)option.disabled=currentFrame==="air"&&!["","seleccion"].includes(option.value);
+  if(plantLayer.selectedOptions[0]?.disabled)plantLayer.value="";
+  const type=plantLayer.value;
+  inspector.mode(type==="seleccion");
   document.getElementById("plant-isolate-control").hidden=!type;
   view.highlight(type,isolateLayer.checked);
 }
 plantLayer.addEventListener("change",()=>{
+  if(plantLayer.value==="seleccion") {applyLayer();return;}
   resetInspector();
   if(plantLayer.value==="cables")allWiring.checked=true;
   if(["ventilador","sensores"].includes(plantLayer.value)) {

@@ -7,9 +7,9 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=ficha-3d">
-  <script defer src="escena-3d.js?v=ficha-3d"></script>
-  <script defer src="ventilador-3d.js?v=ficha-3d"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=gestos-seleccion">
+  <script defer src="escena-3d.js?v=gestos-seleccion"></script>
+  <script defer src="ventilador-3d.js?v=gestos-seleccion"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -35,7 +35,8 @@
         <div class="viewer-top">
           <div>
             <h2 id="fan-heading">Ventilador y motor</h2>
-            <p class="muted">Arrastra para girar. Panea con Mayús, Ctrl o el botón central al arrastrar. Usa la rueda para acercar o alejar.</p>
+            <p class="muted mouse-guide">Arrastra para girar. Panea con Mayús, Ctrl o el botón central al arrastrar. Usa la rueda para acercar o alejar.</p>
+            <p class="muted touch-guide">Gira con un dedo. Desplaza con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
           </div>
           <div class="view-tools" aria-label="Controles de la vista">
             <button class="button secondary" type="button" id="front">Frontal</button>
@@ -51,6 +52,7 @@
             <span>Resaltar</span>
             <select id="fan-layer" aria-label="Resaltar pieza del ventilador">
               <option value="">Todo</option>
+              <option value="seleccion">Elementos seleccionados</option>
               <option value="helice">Hélice</option>
               <option value="motor">Motor</option>
               <option value="carcasa">Carcasa</option>
@@ -58,6 +60,11 @@
             </select>
           </label>
           <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
+          <div class="selection-tools" data-selection-settings hidden>
+            <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
+            <span data-selection-count role="status">0 seleccionados</span>
+            <button class="button secondary" type="button" disabled>Limpiar selección</button>
+          </div>
         </div>
         <div class="scene-stage">
           <canvas id="fan-canvas" class="model-canvas fan-canvas" tabindex="0" aria-label="Modelo 3D del ventilador. Haz clic en una pieza para identificarla.">

@@ -7,11 +7,11 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=ficha-3d">
-  <script defer src="escena-3d.js?v=ficha-3d"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=gestos-seleccion">
+  <script defer src="escena-3d.js?v=gestos-seleccion"></script>
   <script defer src="planta-equipos-3d.js?v=instalacion"></script>
   <script defer src="planta-cableado.js?v=instalacion"></script>
-  <script defer src="planta-3d.js?v=ficha-3d"></script>
+  <script defer src="planta-3d.js?v=gestos-seleccion"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -69,14 +69,21 @@
           <span>Resaltar</span>
           <select id="plant-layer" aria-label="Resaltar capa en la línea">
             <option value="">Todo</option>
+            <option value="seleccion">Elementos seleccionados</option>
             <option value="cables">Cableado</option>
             <option value="sensores">Sensores</option>
             <option value="ventilador">Ventilador seleccionado</option>
           </select>
         </label>
         <label class="wiring-toggle" id="plant-isolate-control" hidden><input type="checkbox" id="plant-isolate">Ocultar el resto</label>
+        <div class="selection-tools" data-selection-settings hidden>
+          <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
+          <span data-selection-count role="status">0 seleccionados</span>
+          <button class="button secondary" type="button" disabled>Limpiar selección</button>
+        </div>
       </div>
-      <p class="viewer-instructions">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
+      <p class="viewer-instructions mouse-guide">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
+      <p class="viewer-instructions touch-guide">Gira con un dedo. Desplaza con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
       <p id="thermal-reading" class="viewer-instructions thermal-reading" hidden></p>
       <div class="scene-stage">
         <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
@@ -174,7 +181,7 @@
       <p>El piloto concentra módulos, switch y pasarela en un gabinete próximo al motor. La troncal se conecta a un puerto de red de planta, sujeto a disponibilidad.</p>
       <p>Los tramos de potencia de los variadores, el alimentador de los gabinetes y las bandejas existentes se verifican por separado. Se valida temperatura del sensor VVB001, ruta de instalación y espacio de gabinete antes de cotizar.</p>
       <div class="source-links">
-        <a href="https://www.ifm.com/gb/en/product/AL1350" target="_blank" rel="noopener">Ficha AL1350</a>
+        <a href="https://media.ifm.com/dam/aaf256ab-5a44-4254-9ac9-f84f55bfc80b/Original/AL1350-00_EN-GB.pdf#page=3" target="_blank" rel="noopener">Ficha AL1350 y conexiones</a>
         <a href="https://www.advantech.com/en-eu/products/a67f7853-013a-4b50-9b20-01798c56b090/adam-6015/mod_9c835a28-5c91-49fc-9de1-ec7f1dd3a82d" target="_blank" rel="noopener">Ficha ADAM-6015</a>
         <a href="https://support.industry.siemens.com/cs/attachments/109814142/iot2050_operating_instructions_en_en-US.pdf#page=26" target="_blank" rel="noopener">Alimentación y protección del IOT2050</a>
       </div>

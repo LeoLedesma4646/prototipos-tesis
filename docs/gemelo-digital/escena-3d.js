@@ -119,7 +119,9 @@ window.escena3D = (() => {
     const layer=depthLayer();
     initial={...initial,center,span,pan:[0,0]};
     let view={...initial}, geometry=scene(), pointer, width, height, hits=[], projected=[];
-    let panMode=false, scale=1, highlight="", isolate=false, selection="";
+    let panMode=false, scale=1, highlight="", isolate=false, selection=new Set();
+    const contact=new Map();
+    let touchTap;
     let request=0;
     function render() {
       request=0;
@@ -155,11 +157,15 @@ window.escena3D = (() => {
         ctx.lineTo(points.at(-1)[0],points.at(-1)[1]);
         ctx.stroke();ctx.setLineDash([]);
       }
-      const prominent=element=>!highlight||element.layer===highlight;
+      const selectionLayer=highlight==="seleccion";
+      const filtering=highlight&&(!selectionLayer||selection.size>0);
+      const chosen=element=>selection.has(element.target||element.id);
+      const prominent=element=>!filtering||(selectionLayer?chosen(element):element.layer===highlight);
       const visible=element=>!isolate||prominent(element);
+      const pickable=element=>prominent(element)||(selectionLayer&&!isolate);
       function drawWire(wire) {
         ctx.globalAlpha=prominent(wire)?1:.17;
-        const strokeWidth=highlight&&prominent(wire)?wire.width*1.42:wire.width;
+        const strokeWidth=filtering&&prominent(wire)?wire.width*1.42:wire.width;
         stroke(wire.points.map(project),wire.color,strokeWidth,wire.dash,wire.radius);
         ctx.globalAlpha=1;
       }
@@ -170,10 +176,10 @@ window.escena3D = (() => {
         points:face.points.map(project),
         color:!prominent(face)
           ? face.color.map((value,index)=>Math.round(.23*value+.77*muted[index]))
-          : selection&&face.target===selection
+          : chosen(face)
             ? face.color.map((value,index)=>Math.round(.47*value+.53*selectedTone[index]))
             : face.color,
-        target:prominent(face)?face.target:"",
+        target:pickable(face)?face.target:"",
       }));
       projected=faces;
       if(!layer?.(faces,ctx,canvas,width,height)) {
@@ -186,15 +192,17 @@ window.escena3D = (() => {
       }
       ctx.lineJoin='round';ctx.lineCap='round';
       for(const wire of geometry.wires.filter(w=>w.width>=1&&visible(w))) drawWire(wire);
-      hits=geometry.pins.filter(prominent).map(pin=>{
+      hits=geometry.pins.filter(pickable).map(pin=>{
         const [x,y]=project(pin.point), r=pin.label?11:7;
         if(!pin.color)return {x,y,id:pin.id,radius:9};
-        const selected=selection&&pin.id===selection;
+        const selected=chosen(pin);
+        ctx.globalAlpha=prominent(pin)?1:.28;
         ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=selected?"#b06c16":pin.color;ctx.fill();
         ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
         if(pin.label) {
           ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(pin.label,x,y);
         }
+        ctx.globalAlpha=1;
         return {x,y,id:pin.id,radius:16};
       });
     }
@@ -214,6 +222,22 @@ window.escena3D = (() => {
     }
     function pan(dx,dy) {
       set({pan:[view.pan[0]+dx/scale,view.pan[1]+dy/scale]});
+    }
+    function touchCenter([a,b]) {
+      return [(a[0]+b[0])/2,(a[1]+b[1])/2];
+    }
+    function fingerGap([a,b]) {return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+    function slideAndPinch(from,to) {
+      const rect=canvas.getBoundingClientRect();
+      const previous=touchCenter(from), next=touchCenter(to);
+      const gap=fingerGap(from);
+      const ratio=gap>=12 ? fingerGap(to)/gap : 1;
+      const nextZoom=boundZoom(view.zoom*ratio);
+      const fit=Math.min(width/view.span[0],height/view.span[1]);
+      if(!fit)return;
+      const oldScale=fit*view.zoom, newScale=fit*nextZoom;
+      const mid=[rect.left+width/2,rect.top+height/2];
+      set({zoom:nextZoom,pan:view.pan.map((offset,i)=>offset+(next[i]-mid[i])/newScale-(previous[i]-mid[i])/oldScale)});
     }
     function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
     function pick(x,y) {
@@ -236,7 +260,39 @@ window.escena3D = (() => {
       }
       return selected;
     }
+    function pickAt(event) {
+      const rect=canvas.getBoundingClientRect();
+      onSelect(pick(event.clientX-rect.left,event.clientY-rect.top));
+    }
+    function touchDown(event) {
+      if(contact.size>=2)return;
+      event.preventDefault();
+      const position=[event.clientX,event.clientY];
+      touchTap=contact.size?null:{id:event.pointerId,position};
+      contact.set(event.pointerId,position);
+    }
+    function touchMove(event) {
+      const before=contact.get(event.pointerId);
+      if(!before)return;
+      const previous=[...contact.values()];
+      const after=[event.clientX,event.clientY];
+      contact.set(event.pointerId,after);
+      if(contact.size===2) {
+        slideAndPinch(previous,[...contact.values()]);
+        return;
+      }
+      if(touchTap&&Math.hypot(after[0]-touchTap.position[0],after[1]-touchTap.position[1])<5)return;
+      const [x,y]=touchTap?.position||before;
+      touchTap=null;
+      set({yaw:view.yaw+(after[0]-x)*.008,pitch:view.pitch+(after[1]-y)*.008});
+    }
+    function touchEnd(event) {
+      if(!contact.delete(event.pointerId))return;
+      if(event.type==="pointerup"&&touchTap?.id===event.pointerId)pickAt(event);
+      touchTap=null;
+    }
     canvas.addEventListener('pointerdown',event=>{
+      if(event.pointerType==="touch") {touchDown(event);return;}
       if(pointer||![0,1,2].includes(event.button))return;
       event.preventDefault();
       canvas.focus({preventScroll:true});
@@ -249,6 +305,7 @@ window.escena3D = (() => {
       canvas.classList.toggle('panning',pointer.pan);
     });
     window.addEventListener('pointermove',event=>{
+      if(event.pointerType==="touch") {touchMove(event);return;}
       if(pointer?.id!==event.pointerId)return;
       const dx=event.clientX-pointer.x, dy=event.clientY-pointer.y;
       pointer.x=event.clientX;pointer.y=event.clientY;pointer.moved+=Math.hypot(dx,dy);
@@ -259,11 +316,10 @@ window.escena3D = (() => {
       } else set({yaw:view.yaw+dx*.008,pitch:view.pitch+dy*.008});
     });
     function end(event) {
+      if(event.pointerType==="touch") {touchEnd(event);return;}
       if(pointer?.id!==event.pointerId)return;
       if(event.type==='pointerup' && pointer.click && pointer.moved<4) {
-        const rect=canvas.getBoundingClientRect();
-        const id=pick(event.clientX-rect.left,event.clientY-rect.top);
-        onSelect(id);
+        pickAt(event);
       }
       pointer=undefined;canvas.classList.remove('dragging','panning');
     }
@@ -293,7 +349,7 @@ window.escena3D = (() => {
       show(next){geometry=next;schedule();},set,zoom,reset(){set(initial);},
       setPanMode(active){panMode=active;canvas.classList.toggle('pan-mode',active);},
       highlight(layer,alone){highlight=layer;isolate=alone;schedule();},
-      select(id){selection=id;schedule();},
+      select(ids){selection=new Set(ids);schedule();},
     };
   }
 
@@ -342,19 +398,41 @@ window.escena3D = (() => {
 
   function bindInspector(view,canvas,close) {
     const card=canvas.parentElement.querySelector(".scene-inspector");
+    const settings=canvas.closest(".viewer-panel").querySelector("[data-selection-settings]");
+    const add=settings.querySelector("[data-add-selection]");
+    const clearButton=settings.querySelector("button");
+    const count=settings.querySelector("[data-selection-count]");
     const title=card.querySelector("[data-model]");
     const purpose=card.querySelector("[data-purpose]");
     const details=card.querySelector("[data-details]");
+    const selected=new Set();
     let previous="", animation;
+    function update() {
+      count.textContent=selected.size===1?"1 seleccionado":`${selected.size} seleccionados`;
+      clearButton.disabled=selected.size===0;
+      view.select(selected);
+    }
+    function hide() {
+      previous="";
+      animation?.cancel();
+      card.hidden=true;
+    }
     card.querySelector("button").addEventListener("click",()=>{
-      close();
+      close(previous);
       canvas.focus({preventScroll:true});
     });
+    clearButton.addEventListener("click",()=>close());
     return {
+      multi(){return !settings.hidden&&add.checked;},
+      has(id){return selected.has(id);},
+      remove(id){selected.delete(id);if(previous===id)hide();update();},
+      mode(enabled){settings.hidden=!enabled;},
       show(id,model,role,description) {
         const replay=previous!==id;
         previous=id;
-        view.select(id);
+        if(settings.hidden||!add.checked)selected.clear();
+        selected.add(id);
+        update();
         title.textContent=model;
         purpose.textContent=role;
         details.textContent=description;
@@ -366,10 +444,9 @@ window.escena3D = (() => {
         }
       },
       clear() {
-        previous="";
-        animation?.cancel();
-        view.select("");
-        card.hidden=true;
+        selected.clear();
+        hide();
+        update();
       },
     };
   }

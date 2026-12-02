@@ -130,7 +130,7 @@ function identify(id) {
     pt100:["Sensor de temperatura de carcasa","Mide la temperatura superficial del motor. El montaje se verifica en campo.","Omega SA1-RTD Pt100"],
     vibracion:["Sensor de vibración","Mide vibración en un apoyo rígido cerca del rodamiento. El montaje se verifica en campo.","ifm VVB001"],
   };
-  if(!parts[id]||id===selectedPart) {clearPart();return;}
+  if(!parts[id]||inspector.has(id)) {clearPart(parts[id]?id:"");return;}
   const [title,detail,model]=parts[id];
   selectedPart=id;
   inspector.show(id,model,title,detail);
@@ -138,9 +138,12 @@ function identify(id) {
   document.getElementById("fan-selection-detail").textContent=detail;
 }
 
-function clearPart() {
+function clearPart(id) {
+  if(id&&inspector.multi()) {
+    inspector.remove(id);
+    if(id!==selectedPart)return;
+  } else inspector.clear();
   selectedPart="";
-  inspector.clear();
   document.getElementById("fan-selection-title").textContent="Selecciona una pieza del ventilador";
   document.getElementById("fan-selection-detail").textContent="";
 }
@@ -174,10 +177,12 @@ bindFullscreen(document.getElementById("fullscreen"),canvas.closest(".fan-layout
 const layer=document.getElementById("fan-layer");
 const isolate=document.getElementById("fan-isolate");
 function applyLayer() {
+  inspector.mode(layer.value==="seleccion");
   document.getElementById("fan-isolate-control").hidden=!layer.value;
   view.highlight(layer.value,isolate.checked);
 }
 layer.addEventListener("change",()=>{
+  if(layer.value==="seleccion") {applyLayer();return;}
   clearPart();
   if(layer.value==="sensores"||layer.value==="motor") {
     view.set({center:[0,1.49,.20],span:[1.19,1.07],pan:[0,0],yaw:.27,pitch:.20,zoom:1});

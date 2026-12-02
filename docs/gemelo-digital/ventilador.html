@@ -7,9 +7,9 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=gestos-seleccion">
-  <script defer src="escena-3d.js?v=gestos-seleccion"></script>
-  <script defer src="ventilador-3d.js?v=gestos-seleccion"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=ficha-y-gestos">
+  <script defer src="escena-3d.js?v=ficha-y-gestos"></script>
+  <script defer src="ventilador-3d.js?v=ficha-y-gestos"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -36,7 +36,7 @@
           <div>
             <h2 id="fan-heading">Ventilador y motor</h2>
             <p class="muted mouse-guide">Arrastra para girar. Panea con Mayús, Ctrl o el botón central al arrastrar. Usa la rueda para acercar o alejar.</p>
-            <p class="muted touch-guide">Gira con un dedo. Desplaza con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
+            <p class="muted touch-guide">Desplaza con un dedo. Gira con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
           </div>
           <div class="view-tools" aria-label="Controles de la vista">
             <button class="button secondary" type="button" id="front">Frontal</button>
@@ -78,10 +78,6 @@
               <p data-details></p>
             </div>
           </aside>
-        </div>
-        <div class="scene-selection" role="status">
-          <strong id="fan-selection-title">Selecciona una pieza del ventilador</strong>
-          <span id="fan-selection-detail"></span>
         </div>
         <div class="view-legend">
           <span><i class="swatch blades"></i>Hélice</span>

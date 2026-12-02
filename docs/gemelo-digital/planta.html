@@ -7,11 +7,11 @@
   <title>Línea Pavan 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=gestos-seleccion">
-  <script defer src="escena-3d.js?v=gestos-seleccion"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=ficha-y-gestos">
+  <script defer src="escena-3d.js?v=ficha-y-gestos"></script>
   <script defer src="planta-equipos-3d.js?v=instalacion"></script>
   <script defer src="planta-cableado.js?v=instalacion"></script>
-  <script defer src="planta-3d.js?v=gestos-seleccion"></script>
+  <script defer src="planta-3d.js?v=ficha-y-gestos"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -83,7 +83,7 @@
         </div>
       </div>
       <p class="viewer-instructions mouse-guide">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
-      <p class="viewer-instructions touch-guide">Gira con un dedo. Desplaza con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
+      <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
       <p id="thermal-reading" class="viewer-instructions thermal-reading" hidden></p>
       <div class="scene-stage">
         <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
@@ -97,10 +97,6 @@
             <p data-details></p>
           </div>
         </aside>
-      </div>
-      <div class="scene-selection" role="status">
-        <strong id="plant-selection-title">Selecciona un equipo en el modelo</strong>
-        <span id="plant-selection-detail"></span>
       </div>
       <div class="view-legend">
         <span><i class="swatch product"></i>Recorrido de la pasta</span>
@@ -160,12 +156,30 @@
           <option value="2" selected>2 · captura dividida</option>
         </select>
       </div>
-      <div class="metrado-table" tabindex="0" aria-label="Tabla de cantidades y metraje">
+      <div class="metrado-table cost-table" tabindex="0" aria-label="Cantidades, metraje y presupuesto de instrumentación">
         <table>
-          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Despliegue · 50</th></tr></thead>
+          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Costo piloto</th><th scope="col">Despliegue · 50</th><th scope="col">Costo despliegue</th></tr></thead>
           <tbody id="metrado-body"></tbody>
+          <tfoot id="metrado-total"></tfoot>
         </table>
       </div>
+      <p id="cost-scope">Presupuesto de equipos y materiales sin IGV, flete, importación ni mano de obra. El despliegue incluye el ventilador del piloto.</p>
+      <details class="metrado-detail">
+        <summary>Fuentes de precios y supuestos</summary>
+        <p>La base de la tesis usa S/ 3,46 por dólar. Se conserva el kit ZZ0809 para el primer sensor y maestro. Se añaden unidades sueltas para los demás puntos. Confirma el kit y los equipos de importación antes de comprar.</p>
+        <p>Las referencias peruanas se usan para red, tablero, fuente, protección por ramal y cable de alimentación. El costo de cable a granel corresponde al metraje usado. Contacta al proveedor para confirmar venta al corte o por rollo.</p>
+        <p>Los conectores, fijaciones, gabinetes armados y DPS llevan una provisión. El costo del DPS puede descontarse si Mantenimiento confirma la protección instalada. El PLC y los variadores aprovechan los existentes, sujeto a verificación.</p>
+        <div class="source-links">
+          <a href="https://www.ifm.com/us/en/category/200_040_010_030" target="_blank" rel="noopener">ifm · kit y VVB001</a>
+          <a href="https://www.ifm.com/us/en/us/learn-more/io-link/io-link-masters" target="_blank" rel="noopener">ifm · AL1350</a>
+          <a href="https://iagroup.pe/tienda/switch-industrial" target="_blank" rel="noopener">IA Group Perú · switches</a>
+          <a href="https://www.newark.com/advantech/adam-6015-de/tcp-module-rtd-i-p-modbus-7-channel/dp/54AH8170" target="_blank" rel="noopener">Newark · ADAM-6015-DE</a>
+          <a href="https://www.digikey.com/en/products/detail/omega-engineering-inc/SA1-RTD/25558729" target="_blank" rel="noopener">DigiKey · Pt100 Omega</a>
+          <a href="https://gtelectric.pe/producto-categoria/cables-y-conductores/cable-apantallados/" target="_blank" rel="noopener">G&amp;T Electric Perú · cable RTD</a>
+          <a href="https://eac.com.pe/productos/producto/descripcion/dixon/redes-y-conectividad/cableado-estructurado-y-accesorios-de-red/caja-de-cable-utp-cat5-cat6/cable-de-red-dixon-f-utp-8040-cat.5e-4-pares-x-24-awg-caja-305-metros-para-interiores-chaqueta-lszh-color-gris--p-n-8040-lszh/?producto=53609" target="_blank" rel="noopener">EAC Perú · Ethernet apantallado</a>
+          <a href="https://jatnor.com/producto/10053275" target="_blank" rel="noopener">JATNOR Perú · cable auxiliar</a>
+        </div>
+      </details>
       <p id="metrado-notice" role="status"></p>
       <details class="metrado-detail">
         <summary>Desglose de cables por zona y longitud</summary>

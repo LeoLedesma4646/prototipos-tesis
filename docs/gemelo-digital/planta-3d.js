@@ -467,7 +467,7 @@ function deviceDetail(id,route) {
     salida:["Enfriado y corte","Etapas posteriores al secado, fuera del conteo de ventiladores instrumentados.","Salida de línea","Enfriado y corte de pasta"],
     "cab-central":["Gabinete central","Está montado sobre un pedestal. Recibe las seis troncales y aloja las pasarelas y el switch central.","Gabinete CEN","Concentración de la red IoT"],
     "cab-accionamiento":["Gabinete del accionamiento existente","Representación separada del circuito de instrumentación. La ubicación del variador existente se confirma en planta.","Gabinete VFD-REF","Protección del accionamiento"],
-    "SW-CEN":["Switch central de 16 puertos",`${8+network.gateways.length} de 16 puertos ocupados. Troncales P1–P6. PLC P9 y PC P10.`,"Siemens SCALANCE XB216","Switch central de red"],
+    "SW-CEN":["Switch central de 16 puertos",`${8+network.gateways.length} de 16 puertos ocupados. Troncales P1–P6. PLC P9 y PC P10.`,"Siemens SCALANCE XB116","Switch central de red"],
     "PLC-LIN":["PLC de planta","PLC existente sujeto a verificación. Publica corriente y velocidad si las señales pueden identificarse por motor.","Siemens SIMATIC S7-1200 · referencia","Controlador de planta"],
     "VFD-REF":["Variador de frecuencia de referencia","El accionamiento real se comprueba en planta. El diseño aprovecha los equipos existentes y mantiene separado el circuito de potencia.","Siemens SINAMICS G120C · referencia","Variador de frecuencia"],
     "PC-CEN":["Mini PC del gemelo","Recibe la telemetría de las pasarelas a través del switch central P10.","Mini PC N150","Equipo de cómputo del gemelo digital"],
@@ -529,8 +529,6 @@ function select(id) {
   const title=id==="ventilador"?`Ventilador ${fanId.value} · ${locationFor(area.value)}`:name;
   document.getElementById("element-title").textContent=title;
   document.getElementById("element-detail").textContent=detail;
-  document.getElementById("plant-selection-title").textContent=title;
-  document.getElementById("plant-selection-detail").textContent=detail;
   const thermal=document.getElementById("thermal-reading");
   thermal.hidden=currentFrame!=="air";
   thermal.textContent=`${locationFor(area.value)} · ${fanId.value} · Ventilador → serpentín → pasta → retorno`;
@@ -644,6 +642,16 @@ applyLayer();
 select(active);
 
 const format=new Intl.NumberFormat("es-PE");
+const currency=new Intl.NumberFormat("es-PE",{style:"currency",currency:"PEN"});
+// Precios netos del metrado en céntimos. Las referencias y provisiones se documentan junto a la tabla.
+const netPrice={
+  pt100:47956,vibration:174730,rtdModule:162758,ioMaster:132553,kit:234173,
+  gateway:150254,sd:34597,pc:131463,zoneSwitch:73134,coreSwitch:258261,
+  pilotCabinet:15000,zoneCabinet:25000,coreCabinet:45000,
+  supply:6441,protectedOutput:1500,surgeProvision:150000,masterPowerLead:4600,
+  rtdMetre:206,m12d:11190,rj45Metre:126,rj45Ends:800,dcMetre:246,
+  io:{2:9000,5:10875,10:13500,15:17500,20:22000},
+};
 function showTable(id,rows) {
   document.getElementById(id).replaceChildren(...rows.map(([name,...values])=>{
     const row=document.createElement("tr"), heading=document.createElement("th");
@@ -654,6 +662,50 @@ function showTable(id,rows) {
     return row;
   }));
 }
+function renderMeteringBudget(pilot,rollout,ioParts) {
+  const rate=netPrice;
+  const money=value=>value===undefined?"Por definir":currency.format(value/100);
+  const metres=value=>value===undefined?"Reubicar módulos":`${format.format(value)} m`;
+  const totalMetres=scope=>scope.io===undefined?undefined:scope.rtd+scope.io+scope.m12d+scope.rj45+scope.dc;
+  const cables=scope=>Object.values(scope.counts).reduce((sum,count)=>sum+count,0);
+  const cable=(scope,type)=>`${scope.counts[type]} · ${metres(scope[type])}`;
+  const rolloutIO=rollout.io===undefined?undefined:ioParts.reduce((sum,{m,count})=>sum+rate.io[m]*count,0);
+  const rows=[
+    ["Pt100 Omega SA1-RTD",1,rate.pt100,50,50*rate.pt100],
+    ["Acelerómetro ifm VVB001","1 (kit)",0,"50 (1 del kit)",49*rate.vibration],
+    ["ADAM-6015-DE · 7 canales RTD",1,rate.rtdModule,rollout.adam,rollout.adam*rate.rtdModule],
+    ["AL1350 · 4 puertos IO-Link","1 (kit)",0,`${rollout.al} (1 del kit)`,(rollout.al-1)*rate.ioMaster],
+    ["Kit ifm ZZ0809 · primer VVB001 y AL1350",1,rate.kit,1,rate.kit],
+    ["Pasarela SIMATIC IOT2050",pilot.gateway,rate.gateway,rollout.gateway,rollout.gateway*rate.gateway],
+    ["MicroSD industrial de 32 GB",pilot.gateway,rate.sd,rollout.gateway,rollout.gateway*rate.sd],
+    ["Mini PC para el gemelo",1,rate.pc,1,rate.pc],
+    ["Switch de zona · SCALANCE XB008",pilot.switches,rate.zoneSwitch,rollout.switches-1,(rollout.switches-1)*rate.zoneSwitch],
+    ["Switch central · SCALANCE XB116",0,0,1,rate.coreSwitch],
+    ["Gabinetes, riel, bornes y fijaciones",1,rate.pilotCabinet,rollout.switches,(rollout.switches-1)*rate.zoneCabinet+rate.coreCabinet],
+    ["Fuente aislada de 24 V CC",1,rate.supply,rollout.switches,rollout.switches*rate.supply],
+    ["Salidas de 24 V CC con protección individual",pilot.protect,pilot.protect*rate.protectedOutput,rollout.protect,rollout.protect*rate.protectedOutput],
+    ["Protección contra sobretensiones CA y 24 V CC","Provisión",rate.surgeProvision,"Provisión",rate.surgeProvision],
+    ["PLC y variadores existentes","Reutilizar",0,"Reutilizar",0],
+    ["RTD · conductores apantallados",cable(pilot,"rtd"),pilot.rtd*rate.rtdMetre,cable(rollout,"rtd"),rollout.rtd*rate.rtdMetre],
+    ["IO-Link · M12 A",cable(pilot,"io"),rate.io[pilot.io],cable(rollout,"io"),rolloutIO],
+    ["Ethernet blindado · M12 D/RJ45",cable(pilot,"m12d"),pilot.counts.m12d*rate.m12d,cable(rollout,"m12d"),rollout.counts.m12d*rate.m12d],
+    ["Ethernet blindado · RJ45/RJ45",cable(pilot,"rj45"),pilot.rj45*rate.rj45Metre+pilot.counts.rj45*rate.rj45Ends,
+      cable(rollout,"rj45"),rollout.rj45*rate.rj45Metre+rollout.counts.rj45*rate.rj45Ends],
+    ["Alimentación auxiliar · cable de 24 V CC",cable(pilot,"dc"),pilot.dc*rate.dcMetre,cable(rollout,"dc"),rollout.dc*rate.dcMetre],
+    ["Conector de alimentación M12 para AL1350","Incluido en kit",0,`${rollout.al-1} adicionales`,(rollout.al-1)*rate.masterPowerLead],
+  ];
+  const sum=index=>rows.some(row=>row[index]===undefined)?undefined:rows.reduce((cost,row)=>cost+row[index],0);
+  showTable("metrado-body",rows.map(([part,pilotQty,pilotCost,rolloutQty,rolloutCost])=>[
+    part,pilotQty,money(pilotCost),rolloutQty,money(rolloutCost),
+  ]));
+  showTable("metrado-total",[
+    ["Total de cable estimado",cableTotal(pilot),"",cableTotal(rollout),""],
+    ["Total de equipos y materiales",1,money(sum(2)),50,money(sum(4))],
+  ]);
+  function cableTotal(scope) {
+    return `${cables(scope)} · ${metres(totalMetres(scope))}`;
+  }
+}
 function renderMetering() {
   const value=scaleField.valueAsNumber;
   if(!scaleField.validity.valid||!Number.isFinite(value))return;
@@ -662,29 +714,7 @@ function renderMetering() {
   const {pilot,rollout,zone,ioParts,network:design}=metering;
   network=design;
   const metres=value=>value===undefined?"Reubicar módulos":`${format.format(value)} m`;
-  const total=scope=>scope.io===undefined?undefined:scope.rtd+scope.io+scope.m12d+scope.rj45+scope.dc;
-  const cables=scope=>Object.values(scope.counts).reduce((sum,count)=>sum+count,0);
-  const cable=(scope,type)=>`${scope.counts[type]} · ${metres(scope[type])}`;
-  showTable("metrado-body",[
-    ["Pt100 de tres hilos",1,50],
-    ["Acelerómetro VVB001",1,50],
-    ["ADAM-6015 · 7 canales RTD",1,rollout.adam],
-    ["AL1350 · 4 puertos IO-Link",1,rollout.al],
-    ["Pasarela SIMATIC IOT2050",pilot.gateway,rollout.gateway],
-    ["PLC nuevo · sujeto a inventario",0,0],
-    ["Switch industrial",pilot.switches,rollout.switches],
-    ["Gabinete o espacio autorizado",1,7],
-    ["Fuente aislada 24 V CC · existente o nueva",1,7],
-    ["Salidas 24 V CC protegidas individualmente",pilot.protect,rollout.protect],
-    ["DPS en cuadro y protección de picos en 24 V CC", "Verificar", "Verificar"],
-    ["RTD · 3 hilos apantallados",cable(pilot,"rtd"),cable(rollout,"rtd")],
-    ["IO-Link · M12 A",cable(pilot,"io"),cable(rollout,"io")],
-    ["Ethernet blindado · M12 D/RJ45",cable(pilot,"m12d"),cable(rollout,"m12d")],
-    ["Ethernet blindado · RJ45/RJ45",cable(pilot,"rj45"),cable(rollout,"rj45")],
-    ["Alimentación auxiliar · 24 V CC",cable(pilot,"dc"),cable(rollout,"dc")],
-    ["Total de tramos de cable",cables(pilot),cables(rollout)],
-    ["Total de cable estimado",metres(total(pilot)),metres(total(rollout))],
-  ]);
+  renderMeteringBudget(pilot,rollout,ioParts);
   showTable("metrado-zones",zone.map(({group,sensorCount,rtd,io,uplink})=>[
     locationFor(group.area),sensorCount,metres(rtd),
     metres(io.includes(undefined)?undefined:io.reduce((sum,length)=>sum+length,0)),metres(uplink),

@@ -119,9 +119,9 @@ window.escena3D = (() => {
     const layer=depthLayer();
     initial={...initial,center,span,pan:[0,0]};
     let view={...initial}, geometry=scene(), pointer, width, height, hits=[], projected=[];
-    let panMode=false, scale=1, highlight="", isolate=false, selection=new Set();
+    let panMode=false, highlight="", isolate=false, selection=new Set();
     const contact=new Map();
-    let touchTap;
+    let touchTap, pair, pairFrame=0;
     let request=0;
     function render() {
       request=0;
@@ -135,7 +135,7 @@ window.escena3D = (() => {
       ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
       ctx.clearRect(0,0,width,height);
       const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw), cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
-      scale=Math.min(width/view.span[0],height/view.span[1])*view.zoom;
+      const scale=pixelsAt(view.zoom);
       function project(point) {
         const [x,y,z]=subtract(point,view.center);
         const horizontal=cy*x+sy*z, depth=-sy*x+cy*z;
@@ -207,7 +207,8 @@ window.escena3D = (() => {
       });
     }
     function schedule() { if(!request)request=window.requestAnimationFrame(render); }
-    const boundZoom=value=>Math.max(.38,Math.min(14,value));
+    const boundZoom=value=>Math.max(.38,Math.min(32,value));
+    const pixelsAt=level=>Math.min(width/view.span[0],height/view.span[1])*level;
     function set(next) {
       view={...view,...next};
       view.pitch=Math.max(-1.36,Math.min(1.36,view.pitch));
@@ -217,27 +218,31 @@ window.escena3D = (() => {
     function zoom(factor,anchor) {
       const level=boundZoom(view.zoom*factor);
       if(!anchor) {set({zoom:level});return;}
-      const targetScale=scale*level/view.zoom;
+      const scale=pixelsAt(view.zoom), targetScale=pixelsAt(level);
+      if(!scale||!targetScale)return;
       set({zoom:level,pan:view.pan.map((offset,i)=>offset+anchor[i]*(1/targetScale-1/scale))});
     }
     function pan(dx,dy) {
+      const scale=pixelsAt(view.zoom);
+      if(!scale)return;
       set({pan:[view.pan[0]+dx/scale,view.pan[1]+dy/scale]});
     }
-    function touchCenter([a,b]) {
-      return [(a[0]+b[0])/2,(a[1]+b[1])/2];
+    function measurePair([a,b]) {
+      return {center:[(a[0]+b[0])/2,(a[1]+b[1])/2],dx:b[0]-a[0],dy:b[1]-a[1]};
     }
-    function fingerGap([a,b]) {return Math.hypot(a[0]-b[0],a[1]-b[1]);}
-    function slideAndPinch(from,to) {
+    function updatePair() {
+      pairFrame=0;
+      if(!pair||contact.size!==2)return;
+      const previous=pair, next=measurePair([...contact.values()]);
+      pair=next;
+      const gap=Math.hypot(previous.dx,previous.dy), nextGap=Math.hypot(next.dx,next.dy);
+      const spread=gap>=12&&nextGap>=12;
+      const twist=spread ? Math.atan2(previous.dx*next.dy-previous.dy*next.dx,previous.dx*next.dx+previous.dy*next.dy) : 0;
       const rect=canvas.getBoundingClientRect();
-      const previous=touchCenter(from), next=touchCenter(to);
-      const gap=fingerGap(from);
-      const ratio=gap>=12 ? fingerGap(to)/gap : 1;
-      const nextZoom=boundZoom(view.zoom*ratio);
-      const fit=Math.min(width/view.span[0],height/view.span[1]);
-      if(!fit)return;
-      const oldScale=fit*view.zoom, newScale=fit*nextZoom;
-      const mid=[rect.left+width/2,rect.top+height/2];
-      set({zoom:nextZoom,pan:view.pan.map((offset,i)=>offset+(next[i]-mid[i])/newScale-(previous[i]-mid[i])/oldScale)});
+      const anchor=[previous.center[0]-rect.left-width/2,previous.center[1]-rect.top-height/2];
+      if(spread&&gap!==nextGap)zoom(nextGap/gap,anchor);
+      set({yaw:view.yaw+(next.center[0]-previous.center[0])*.008+twist,
+        pitch:view.pitch+(next.center[1]-previous.center[1])*.008});
     }
     function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
     function pick(x,y) {
@@ -270,24 +275,30 @@ window.escena3D = (() => {
       const position=[event.clientX,event.clientY];
       touchTap=contact.size?null:{id:event.pointerId,position};
       contact.set(event.pointerId,position);
+      if(contact.size===2)pair=measurePair([...contact.values()]);
     }
     function touchMove(event) {
       const before=contact.get(event.pointerId);
       if(!before)return;
-      const previous=[...contact.values()];
       const after=[event.clientX,event.clientY];
       contact.set(event.pointerId,after);
       if(contact.size===2) {
-        slideAndPinch(previous,[...contact.values()]);
+        if(!pairFrame)pairFrame=window.requestAnimationFrame(updatePair);
         return;
       }
       if(touchTap&&Math.hypot(after[0]-touchTap.position[0],after[1]-touchTap.position[1])<5)return;
       const [x,y]=touchTap?.position||before;
       touchTap=null;
-      set({yaw:view.yaw+(after[0]-x)*.008,pitch:view.pitch+(after[1]-y)*.008});
+      pan(after[0]-x,after[1]-y);
     }
     function touchEnd(event) {
-      if(!contact.delete(event.pointerId))return;
+      if(!contact.has(event.pointerId))return;
+      if(pairFrame) {
+        window.cancelAnimationFrame(pairFrame);
+        updatePair();
+      }
+      contact.delete(event.pointerId);
+      pair=null;
       if(event.type==="pointerup"&&touchTap?.id===event.pointerId)pickAt(event);
       touchTap=null;
     }
@@ -437,7 +448,7 @@ window.escena3D = (() => {
         purpose.textContent=role;
         details.textContent=description;
         card.hidden=false;
-        if(replay&&card.closest(":fullscreen,.expanded-view")&&!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if(replay&&!matchMedia("(prefers-reduced-motion: reduce)").matches) {
           animation?.cancel();
           animation=card.animate([{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"translateY(0)"}],
             {duration:155,easing:"ease-out"});

@@ -134,8 +134,6 @@ function identify(id) {
   const [title,detail,model]=parts[id];
   selectedPart=id;
   inspector.show(id,model,title,detail);
-  document.getElementById("fan-selection-title").textContent=title;
-  document.getElementById("fan-selection-detail").textContent=detail;
 }
 
 function clearPart(id) {
@@ -144,8 +142,6 @@ function clearPart(id) {
     if(id!==selectedPart)return;
   } else inspector.clear();
   selectedPart="";
-  document.getElementById("fan-selection-title").textContent="Selecciona una pieza del ventilador";
-  document.getElementById("fan-selection-detail").textContent="";
 }
 
 const nominal=operatingPoint(20);

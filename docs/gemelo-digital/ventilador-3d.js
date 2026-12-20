@@ -212,25 +212,22 @@ show(Number(document.querySelector('input[name="pitch"]:checked').value));
   const list=byId("parts-list");
   const note=byId("part-note"),originalNote=note.textContent;
   const placement=query.get("equipo");
-  const hum=/^[1-9]$/.test(query.get("hum"))?query.get("hum"):"5";
-  const pre=/^PS-(0[1-9]|1[012])$/.test(placement);
+  const pre=/^PS-(0[1-9]|1[0-9]|20)$/.test(placement);
   byId(pre?"variant-pre":"variant-sec").setAttribute("aria-current","page");
-  byId("variant-pre").href+="&hum="+hum;
-  byId("variant-sec").href+="?hum="+hum;
-  byId("section-link").href+="&hum="+hum+"&equipo="+(pre?placement:/^SE-[012][1-6]$/.test(placement)?placement:"SE-21");
+  byId("section-link").href+="&equipo="+(pre?placement:/^SE-[012][1-8]$/.test(placement)?placement:"SE-21");
   if(pre){
     byId("fan-mode").textContent="GEA PAVAN · Presecado";
-    byId("fan-summary").textContent="Volutas más angostas, travesaños y bastidor común según la segunda foto. El ancho es una aproximación visual.";
+    byId("fan-summary").textContent="Zona "+Math.ceil(Number(placement.slice(3))/4)+" · "+((Number(placement.slice(3))-1)%4<2?"MV2":"MV2/3")+" · Volutas estrechas y bastidor común. La forma se aproxima a la foto de referencia y puede variar entre tipos.";
     byId("dryer-link").textContent="Ubicar en presecado";
     layer.querySelector('[value="sensores"]').remove();
   }
-  const valid=pre||/^SE-[012][1-6]$/.test(placement);
-  byId("line-link").href="planta.html?hum="+hum;
-  byId("dryer-link").href=byId("line-link").href+(pre?"&vista=pre":"&vista=sec");
+  const valid=pre||/^SE-[012][1-8]$/.test(placement);
+  byId("line-link").href="planta.html";
+  byId("dryer-link").href="planta.html?vista="+(pre?"pre":"sec");
   if(valid) {
     byId("fan-heading").textContent="Conjunto "+placement+" · Posición ilustrativa";
     byId("dryer-link").href+="&equipo="+placement;
-    byId("line-link").href+="&equipo="+placement;
+    byId("line-link").href+="?equipo="+placement;
   }
   const buttons=["izquierdo","motor","derecho","caja","eje","soporte","sensores"];
   if(pre)buttons.pop();

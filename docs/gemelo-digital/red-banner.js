@@ -6,8 +6,8 @@ globalThis.redBanner=(()=>{
   const locations=floors.flatMap(g=>g.fans.map(f=>f.id));
   const sizes=[1,2,3,4,5,10,15];
   const profiles={pilot:"Solo piloto",base:"Un apoyo por motor",plus:"Piloto con dos apoyos",dual:"Dos apoyos por motor"};
-  const defaults={profile:"plus",pilot:"SE-21",topology:"star",uplink:"lan",edge:false,
-    pitch:5,cross:4.5,depth:3,feed:9,rise:3,uplinkMetres:15,margin:10,slack:.50,custom:{},
+  const defaults={profile:"base",pilot:"SE-21",topology:"star",uplink:"lan",edge:false,
+    pitch:3.5,cross:4.5,depth:3,feed:9,rise:3,uplinkMetres:15,margin:10,slack:.50,custom:{},
     prices:{sensor:349,master:707,5:49,10:64,15:79}};
   const n=value=>Math.round(value*10000)/10000;
   const money=value=>Math.round(value*100)/100;
@@ -30,7 +30,10 @@ globalThis.redBanner=(()=>{
     for(const group of floors){
       const floor=Number(group.area);
       if(pilotOnly&&!group.fans.some(f=>f.id===cfg.pilot))continue;
-      const banks=dual?[[0,1,2],[3,4,5]]:[[0,1,2,3,4,5]];
+      // Un punto por motor llena los ocho puertos. El noveno obliga a dividir ese piso.
+      const split=dual||cfg.profile==="plus"&&group.fans.some(f=>f.id===cfg.pilot);
+      const indices=group.fans.map((_,i)=>i);
+      const banks=split?[indices.slice(0,4),indices.slice(4)]:[indices];
       banks.forEach((bank,b)=>{
         const center=(group.fans[bank[0]].station+group.fans[bank.at(-1)].station)/2;
         const id=masterId(floor,b+1);
@@ -43,10 +46,10 @@ globalThis.redBanner=(()=>{
           motors.add(fan.id);
           const two=dual||pilotOnly||cfg.profile==="plus"&&fan.id===cfg.pilot;
           for(const side of two?["I","D"]:["I"]){
-            // Puertos fijos de la primera cobertura. El piloto conserva su puerto al crecer a 19 puntos.
-            const port=dual?bank.indexOf(i)*2+(side==="I"?1:2):side==="I"?i+1:7;
+            const slot=bank.indexOf(i);
+            const port=pilotOnly?(side==="I"?1:2):dual?slot*2+(side==="I"?1:2):side==="I"?slot+1:5;
             const uid=fan.id+"-"+side;
-            const key=(dual?"dos/":"uno/")+uid;
+            const key=(split?"dos/":"uno/")+uid;
             const measured=Number.isFinite(cfg.custom[key])&&cfg.custom[key]>0;
             const raw=measured?cfg.custom[key]:n(cfg.cross+(fan.z<0?cfg.depth:0)+cfg.pitch*Math.abs(fan.station-center));
             const required=allowance(raw,cfg), spec=cableSpec(required);
@@ -63,7 +66,7 @@ globalThis.redBanner=(()=>{
         const previous=masters.find(m=>m.bank===b&&m.floor===floor-1);
         const cascade=cfg.topology==="chain"&&previous;
         const link={from:cascade?previous.id:"SW-OT",to:id,
-          length:cascade?allowance(cfg.rise,cfg):length,kind:cascade?"M12 D / M12 D":"RJ45 / M12 D"};
+          length:cascade?allowance(cfg.rise+Math.abs(center-previous.center)*cfg.pitch,cfg):length,kind:cascade?"M12 D / M12 D":"RJ45 / M12 D"};
         ethernet.push(link);
         master.network=link;
         master.amps=n(.15+.05*master.ports.length);
@@ -75,7 +78,7 @@ globalThis.redBanner=(()=>{
     const eqCost=money(ports.length*cfg.prices.sensor+masters.length*cfg.prices.master);
     const uplink=cfg.uplink==="wifi"?2:allowance(cfg.uplinkMetres,cfg);
     const local=cfg.edge?2:0;
-    const invalidFeed=feeders.some(f=>f.length<=0)||dual&&cfg.feed<=.5*cfg.pitch;
+    const invalidFeed=feeders.some(f=>f.length<=0)||masters.some(m=>m.bank===1)&&cfg.feed<=cfg.pitch;
     const maxEth= Math.max(...ethernet.map(c=>c.length),uplink);
     const amps=total(masters,"amps");
     return {cfg,masters,ports,ethernet,feeders,counts,motors:motors.size,spares:8*masters.length-ports.length,

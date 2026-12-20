@@ -7,16 +7,16 @@
   <title>Línea GEA PAVAN 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pavan-5">
-  <script defer src="escena-3d.js?v=pavan-5"></script>
-  <script defer src="planta-equipos-3d.js?v=pavan-5"></script>
-  <script defer src="planta-cableado.js?v=pavan-5"></script>
-  <script defer src="conjunto-3d.js?v=pavan-5"></script>
-  <script defer src="recorrido-3d.js?v=pavan-5"></script>
-  <script defer src="red-banner.js?v=pavan-5"></script>
-  <script defer src="instalacion-3d.js?v=pavan-5"></script>
-  <script defer src="panel-banner.js?v=pavan-5"></script>
-  <script defer src="planta-3d.js?v=pavan-5"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-7">
+  <script defer src="escena-3d.js?v=pavan-7"></script>
+  <script defer src="planta-equipos-3d.js?v=pavan-7"></script>
+  <script defer src="planta-cableado.js?v=pavan-7"></script>
+  <script defer src="conjunto-3d.js?v=pavan-7"></script>
+  <script defer src="recorrido-3d.js?v=pavan-7"></script>
+  <script defer src="red-banner.js?v=pavan-7"></script>
+  <script defer src="instalacion-3d.js?v=pavan-7"></script>
+  <script defer src="panel-banner.js?v=pavan-7"></script>
+  <script defer src="planta-3d.js?v=pavan-7"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -34,7 +34,7 @@
       <div>
         <p class="mode">GEA PAVAN · Pasta larga</p>
         <h1>Línea de producción en 3D</h1>
-        <p class="muted">Secador de tres pisos con tres pares de motores por piso y dos turbinas por motor. Distribución y medidas referenciales.</p>
+        <p class="muted">Pavan ML de 2 000 kg/h · Cinco zonas de presecado, tres pisos de secado y enfriamiento con humedad controlada. Modelo de referencia.</p>
       </div>
     </section>
     <section class="panel viewer-panel" aria-labelledby="scope-label">
@@ -42,6 +42,7 @@
         <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
         <button type="button" data-frame="sec" aria-pressed="false">Solo secador</button>
         <button type="button" data-frame="piso" aria-pressed="false">Un piso</button>
+        <button type="button" data-frame="pre" aria-pressed="false">Presecado</button>
         <button type="button" data-frame="clima" aria-pressed="false">Humidificado y enfriado</button>
         <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
         <select id="stage-select" aria-label="Aislar una etapa de producción">
@@ -71,8 +72,7 @@
               <option value="1">Secado · Piso 1</option>
               <option value="2">Secado · Piso 2</option>
               <option value="3">Secado · Piso 3</option>
-              <option value="hu">Humidificado</option>
-              <option value="en">Enfriado</option>
+              <option value="en">Cámara final</option>
             </select>
             <select id="fan-id" aria-label="Identificador de conjunto ilustrativo"></select>
           </div>
@@ -153,13 +153,13 @@
         <div><p class="net-kicker">Secador · Anteproyecto</p><h2 id="banner-title">Red de vibración de los tres pisos</h2></div>
         <button type="button" class="button secondary" data-network="red">Ver red en 3D</button>
       </div>
-      <p>Un cable M12 lleva alimentación y datos de cada Banner QM30VT3-KQP al maestro de su piso. Los maestros quedan fuera de la cámara. La propuesta inicial añade un segundo sensor al motor piloto para comparar ambos apoyos.</p>
+      <p>Un cable M12 lleva alimentación y datos de cada Banner QM30VT3-KQP al maestro de su piso. Los maestros quedan fuera de la cámara. Un sensor por motor ocupa los ocho puertos de cada maestro. Si conservas un segundo sensor en el piloto, se añade otro maestro en ese piso.</p>
       <div class="net-grid" id="network-choices">
         <label>Cobertura<select id="b-profile">
           <option value="pilot">Solo piloto · 2 sensores</option>
-          <option value="base">Un apoyo por motor · 18</option>
-          <option value="plus" selected>Dos en el piloto · 19</option>
-          <option value="dual">Ambos en todos · 36</option>
+          <option value="base" selected>Un apoyo por motor · 24</option>
+          <option value="plus">Dos en el piloto · 25</option>
+          <option value="dual">Ambos en todos · 48</option>
         </select></label>
         <label>Piloto ilustrativo<select id="b-pilot"></select></label>
         <label>Red local<select id="b-topology"><option value="star">Ethernet en estrella</option><option value="chain">Ethernet en cadena</option></select></label>
@@ -173,7 +173,7 @@
         <summary>Metrado por sensor, maestro y puerto</summary>
         <p>Las distancias iniciales son un ejemplo editable. La geometría del dibujo es esquemática. Los metros se calculan con estas entradas y puedes sustituir el recorrido de cada sensor por una medición en bandeja.</p>
         <div class="net-grid compact-inputs" id="b-distances">
-          <label>Entre pares (m)<input id="b-pitch" type="number" min="0.1" max="100" value="5" step="any"></label>
+          <label>Entre pares (m)<input id="b-pitch" type="number" min="0.1" max="100" value="3.5" step="any"></label>
           <label>Fila de servicio a maestro (m)<input id="b-cross" type="number" min="0.15" max="150" value="4.5" step="any"></label>
           <label>Entre filas (m)<input id="b-depth" type="number" min="0.1" max="100" value="3" step="any"></label>
           <label>Gabinete al centro P1 (m)<input id="b-feed" type="number" min="0.1" max="250" value="9" step="any"></label>
@@ -231,20 +231,19 @@
       </details>
     </section>
     <section class="panel evidence-panel" aria-label="Alcance del modelo">
-      <h2>Distribución estimada de 80 ventiladores</h2>
-      <p>El modelo representa 40 motores con dos turbinas cada uno. Presecado reúne 12 motores y 24 ventiladores. Secado reúne 18 motores y 36 ventiladores, con tres pares de motores por piso. En cada par, los dos motores se alinean a lo ancho del secador.</p>
-      <p>Quedan 10 motores para humidificado y enfriado. El reparto entre ambas cámaras es provisional. Puedes cambiarlo sin modificar el total.</p>
-      <form class="inventory" id="distribution">
-        <label>Motores restantes
-          <select id="humid-count" name="hum"></select>
-        </label>
-        <button class="button secondary" type="submit">Aplicar al modelo</button>
-      </form>
-      <p id="distribution-note" role="status"></p>
-      <p>El inventario por etapa, la geometría de las descargas y la configuración fuera del secador requieren verificación. Los códigos y las longitudes son ilustrativos.</p>
+      <h2>Distribución del modelo y referencia de secado</h2>
+      <p>La <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=152" target="_blank" rel="noopener">tesis de la UFBA sobre la Pavan ML de 2 000 kg/h</a> permite identificar <strong>48 unidades de ventilación instaladas</strong>. Durante el estudio funcionaban 45. El visor incluye las tres inactivas del tercer piso sin asignarles posiciones que la tesis no especifica.</p>
+      <div class="metrado-table" tabindex="0" aria-label="Distribución de motores por etapa">
+        <table><thead><tr><th>Etapa</th><th>Distribución</th><th>Motores</th></tr></thead><tbody>
+          <tr><td><a href="?vista=pre">Presecado</a></td><td>5 zonas con 2 MV2 y 2 MV2/3 por zona</td><td>20</td></tr>
+          <tr><td><a href="?vista=piso">Secado</a></td><td>3 pisos con 8 MV1 por piso</td><td>24</td></tr>
+          <tr><td><a href="?vista=clima">Enfriamiento humidificado</a></td><td>Una cámara compartida</td><td>4</td></tr>
+        </tbody></table>
+      </div>
+      <p>Las 96 turbinas dibujadas suponen dos por motor. La tesis no confirma esa proporción para todos los tipos. El extractor auxiliar se representa aparte. La referencia de visita de unas 80 turbinas sigue pendiente de inventario. El corte ilustra una hipótesis de circulación y no calcula caudal ni uniformidad de secado.</p>
       <details class="metrado-detail">
         <summary>¿Humidificado y enfriado son cámaras separadas?</summary>
-        <p>El modelo separa las dos funciones para poder inspeccionarlas. El humidificado favorece la redistribución de la humedad residual y el enfriado baja la temperatura de la pasta. La división física se representa de forma provisional.</p>
+        <p>El visor reúne ambas funciones en una cámara. La figura 37 muestra la salida del tercer piso hacia el enfriador y la página 46 describe un ambiente humidificado. El control de humedad, las dos sondas ambientales y su conexión al controlador son propuestas visuales, fuera del metrado de vibración.</p>
         <p>El esquema Multi-Tier de GEA identifica el secador y el enfriador. La figura 2.4 de Delgado Mormontoy reproduce un corte transversal del catálogo PAVAN TAS rotulado para ambas funciones. Para distinguir dos recintos de dos zonas internas hace falta el plano longitudinal del equipo instalado.</p>
         <div class="source-links">
           <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Proceso Multi-Tier · GEA</a>
@@ -266,7 +265,7 @@
       <p>Ejercicio de cableado con la instrumentación previa de temperatura y vibración. Cada ramal corresponde a un motor. Los recorridos y costos dependen del escenario dibujado.</p>
       <dl class="route-list" id="fan-route"></dl>
       <details class="metrado-detail">
-        <summary>Asignaciones de los 40 conjuntos del ejemplo</summary>
+        <summary>Asignaciones de los 48 conjuntos del ejemplo</summary>
         <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Conexiones por motor">
           <table>
             <thead><tr><th scope="col">Motor</th><th scope="col">PT100 → módulo / canal</th><th scope="col">Vibración → maestro / puerto</th><th scope="col">Switch de zona y llegada central</th><th scope="col">Pasarela</th></tr></thead>
@@ -311,7 +310,7 @@
       </div>
       <div class="metrado-table cost-table" tabindex="0" aria-label="Cantidades, metraje y presupuesto de instrumentación">
         <table>
-          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Costo piloto</th><th scope="col">Ejemplo · 40 motores</th><th scope="col">Costo del ejemplo</th></tr></thead>
+          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Costo piloto</th><th scope="col">Ejemplo · 48 motores</th><th scope="col">Costo del ejemplo</th></tr></thead>
           <tbody id="metrado-body"></tbody>
           <tfoot id="metrado-total"></tfoot>
         </table>

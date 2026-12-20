@@ -94,7 +94,7 @@ globalThis.panelBanner=(()=>{
     item("length-alert").hidden=!message;
     item("export").disabled=!!invalid;
     item("summary").replaceChildren(
-      card("Motores cubiertos",b.motors+" / 18"),card("Sensores",b.ports.length),
+      card("Motores cubiertos",b.motors+" / "+locations.length),card("Sensores",b.ports.length),
       card("Maestros de 8 puertos",count),card("Puertos libres",b.spares),
       card("Carga a 24 V",fmt(b.amps)+" A"),card("Equipos y M12",invalid?"Revisar":b.subtotal===null?"Por cotizar":"USD "+dollars(b.subtotal)));
     const schedule=b.ports.filter(p=>p.state==="ok");

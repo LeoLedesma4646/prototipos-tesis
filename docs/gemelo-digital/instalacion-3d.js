@@ -29,7 +29,7 @@ globalThis.instalacion3D=(()=>{
     }
     if(isolated&&layer==="maestros"&&modules.length){
       return fit([1.65,(modules[0].y+modules.at(-1).y)/2,2.03],
-        plan.cfg.profile==="dual"?4.54:2, floor?1.48:3.74,-.19,.17);
+        modules.some(m=>m.bank===1)?5.1:2, floor?1.48:3.74,-.19,.17);
     }
     if(isolated&&layer==="sensores"&&points.length){
       const middle=points[0].fan;

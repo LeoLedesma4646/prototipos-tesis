@@ -24,7 +24,7 @@ const elements=[
 ];
 const cyan="#357581",green="#438068";
 const baseSpan=[30.4,9.9];
-const locationFor=position=>({pre:"Presecado",hu:"Humidificado",en:"Enfriado"})[position]||"Secado · Piso "+position;
+const locationFor=position=>({pre:"Presecado",en:"Enfriamiento humidificado"})[position]||"Secado · Piso "+position;
 const view=orbit(canvas,{
   initial:{yaw:.31,pitch:.21,zoom:1},
   span:baseSpan,
@@ -101,7 +101,7 @@ function drawCabinets(model,assignment,cable,closeup) {
     const modules=[...zone.rtd,...zone.vibration];
     cabinetShell(board,Math.max(.68,modules.length*.129),`cab-${zone.key}`,false);
     modules.forEach((module,i)=>put(i<zone.rtd.length?"pt100":"vibracion",module.id,board,[(i-(modules.length-1)/2)*.124,.117,.011]));
-    put("switch",zone.switchId,board,[.17,-.116,.022]);
+    put(zone.uplink===16?"central":"switch",zone.switchId,board,[.17,-.116,.022]);
     put("proteccion",`PWR-${zone.key}`,board,[-.17,-.115,.018]);
     for(const module of [...zone.rtd,...zone.vibration]) {
       const a=port(module.id,"eth"), b=port(zone.switchId,module.switchPort);
@@ -177,10 +177,10 @@ const legacy=el("legacy-mode");
 const isNet=()=>Object.hasOwn(installation.layers,plantLayer.value);
 const hasSec=()=>["general","sec","piso"].includes(currentFrame);
 const wiring=()=>hasSec()&&!legacy.checked&&(isNet()||allWiring.checked);
-const thermalLayer=()=>["serpentin","canas","retorno"].includes(plantLayer.value);
+const thermalLayer=()=>["serpentin","canas","retorno","extraccion","humedad","ambiente"].includes(plantLayer.value);
 const motorLayer=()=>plantLayer.value==="ventilador"||legacy.checked&&plantLayer.value==="sensores";
 for(const [key,title] of Object.entries(installation.layers))el("net-layers").append(new Option(title,key));
-for(const [key,title] of [["serpentin","Baterías"],["canas","Cañas y pasta"],["retorno","Deflectores de retorno"]])plantLayer.add(new Option(title,key));
+for(const [key,title] of [["serpentin","Baterías"],["canas","Cañas y pasta"],["retorno","Deflectores de retorno"],["extraccion","Extracción de humedad"],["humedad","Regulación de humedad"],["ambiente","Sondas T y HR y cableado"]])plantLayer.add(new Option(title,key));
 function ensureSec(id){
   const cfg=banner.plan.cfg;
   const chosen=cfg.profile==="pilot"?cfg.pilot:id||(/^[123]$/.test(area.value)?fanId.value:cfg.pilot);
@@ -350,18 +350,20 @@ function inspect(id,geometryId) {
 
 function setFans(selectedId) {
   const group=fanGroups.find(candidate=>candidate.area===area.value);
-  fanId.replaceChildren(...group.fans.map(({id})=>new Option(id,id)));
+  fanId.replaceChildren(...group.fans.map(({id,zone,family})=>new Option(zone?id+" · Z"+zone+" · "+family:id,id)));
   if(selectedId)fanId.value=selectedId;
 }
 
 function deviceDetail(id,route) {
   if(wiring()){const info=installation.detail(id,banner.plan);if(info)return info;}
   const descriptions={
+    extractor:["Extracción de humedad","Cada zona de presecado tiene una toma con compuerta. El colector conduce el aire al extractor auxiliar, fuera del conteo de 48 unidades.","Extracción central","Control de humedad en presecado"],
+    "control-clima":["Temperatura y humedad relativa","Se proponen dos sondas ambientales, una a la entrada y otra a la salida, cableadas a un controlador local que regula la válvula. No ocupan puertos de vibración. Interfaz de planta pendiente de confirmar.","T y HR · Propuesta","Control del enfriador"],
     serpentin:["Intercambiador","En secado y presecado se ilustra una batería de agua caliente. En el enfriador se representa intercambio con agua fría.","Batería aleteada","Intercambio de calor"],
     pasta:["Pasta colgada en cañas","El producto avanza por los dos lados de la cámara.","Cañas portapasta","Soporte de pasta larga"],
-    "cab-central":["Gabinete central","Está montado sobre un pedestal. Recibe las seis troncales y aloja las pasarelas y el switch central.","Gabinete CEN","Concentración de la red IoT"],
+    "cab-central":["Gabinete central","Está montado sobre un pedestal. Recibe las cinco troncales y aloja las pasarelas y el switch central.","Gabinete CEN","Concentración de la red IoT"],
     "cab-accionamiento":["Gabinete del accionamiento existente","Representación separada del circuito de instrumentación. La ubicación del variador existente se confirma en planta.","Gabinete VFD-REF","Protección del accionamiento"],
-    "SW-CEN":["Switch central de 16 puertos",`${network.sections.length+2+network.gateways.length} de 16 puertos ocupados. Troncales P1–P6. PLC P9 y PC P10.`,"Siemens SCALANCE XB116","Switch central de red"],
+    "SW-CEN":["Switch central de 16 puertos",`${network.sections.length+2+network.gateways.length} de 16 puertos ocupados. Troncales P1 a P5. PLC P9 y PC P10.`,"Siemens SCALANCE XB116","Switch central de red"],
     "PLC-LIN":["PLC de planta","PLC existente sujeto a verificación. Publica corriente y velocidad si las señales pueden identificarse por motor.","Siemens SIMATIC S7-1200 · referencia","Controlador de planta"],
     "VFD-REF":["Variador de frecuencia de referencia","El accionamiento real se comprueba en planta. El diseño aprovecha los equipos existentes y mantiene separado el circuito de potencia.","Siemens SINAMICS G120C · referencia","Variador de frecuencia"],
     "PC-CEN":["Mini PC del gemelo","Recibe la telemetría de las pasarelas a través del switch central P10.","Mini PC N150","Equipo de cómputo del gemelo digital"],
@@ -373,7 +375,7 @@ function deviceDetail(id,route) {
   for(const zone of network.sections) {
     if(id===`cab-${zone.key}`)return [`Gabinete ${zone.key}`,`${locationFor(zone.group.area)}. Atiende ${zone.group.fans.length} motores y tiene una troncal al gabinete central.`,`Gabinete ${zone.key}`,"Montaje de los equipos de zona"];
     if(id===`PWR-${zone.key}`)return [`Protección ${id}`,`Fuente de 24 V y protección por circuito en el gabinete ${zone.key}.`,"Fuente industrial 24 V CC","Alimentación y protección de zona"];
-    if(id===zone.switchId)return [`Switch Ethernet ${id}`,`${zone.rtd.length+zone.vibration.length+1} de 8 puertos ocupados · ${zone.group.fans.length} motores. P8 → SW-CEN P${zone.corePort}.`,"Siemens SCALANCE XB008","Switch de la cámara"];
+    if(id===zone.switchId)return [`Switch Ethernet ${id}`,`${zone.rtd.length+zone.vibration.length+1} de ${zone.uplink} puertos ocupados · ${zone.group.fans.length} motores. P${zone.uplink} → SW-CEN P${zone.corePort}.`,zone.uplink===16?"Siemens SCALANCE XB116":"Siemens SCALANCE XB008","Switch de la cámara"];
     const module=[...zone.rtd,...zone.vibration].find(unit=>unit.id===id);
     if(module) {
       const rtd=id.startsWith("RTD");
@@ -389,7 +391,7 @@ function deviceDetail(id,route) {
     `Siemens SIMATIC IOT2050 · ${gateway.id}`,"Pasarela de datos del gemelo"];
   const item=elements.find(([key])=>key===id);
   if(!item)return ["Selecciona un equipo en el modelo",""];
-  if(id==="ventilador")return ["Conjunto "+route.fan.id,locationFor(route.section.group.area)+(route.section.group.paired?" · Par "+(route.fan.station+1)+(route.fan.z<0?" · Fila alejada":" · Fila de servicio"):"")+" · Un motor y dos turbinas con entrada circular y descarga tangencial hacia abajo. Posición ilustrativa."+(legacy.checked?" "+route.section.switchId+".":""),
+  if(id==="ventilador")return ["Conjunto "+route.fan.id,locationFor(route.section.group.area)+(route.fan.zone?" · Zona "+route.fan.zone+" · "+route.fan.family:route.section.group.paired?" · Par "+(route.fan.station+1)+(route.fan.z<0?" · Fila alejada":" · Fila de servicio"):"")+" · Un motor y dos turbinas con entrada circular y descarga tangencial hacia abajo. Posición ilustrativa."+(legacy.checked?" "+route.section.switchId+".":""),
     route.fan.id+" · Motor central","Dos ventiladores centrífugos"];
   if(id==="pt100")return [`Pt100 de ${route.fan.id}`,`Temperatura de carcasa. ${route.rtd.id} · ${route.rtd.ports[route.fan.id]}.`,"Omega SA1-RTD Pt100","Sensor de temperatura"];
   if(id==="vibracion")return [`Acelerómetro de ${route.fan.id}`,`Vibración en el apoyo rígido del conjunto. ${route.vibration.id} · ${route.vibration.ports[route.fan.id]}.`,"ifm VVB001","Sensor de vibración"];
@@ -401,7 +403,7 @@ function showRoute(route) {
   const lines=[
     [`Temperatura de ${fan.id}`,`Pt100 de 3 hilos → ${rtd.id} / ${rtd.ports[fan.id]} → ${section.switchId} P${rtd.switchPort}`],
     [`Vibración de ${fan.id}`,`VVB001 · IO-Link → ${vibration.id} / ${vibration.ports[fan.id]} → ${section.switchId} P${vibration.switchPort}`],
-    ["Troncal de datos",`${section.switchId} P8 → SW-CEN P${section.corePort} → ${gateway.id} por SW-CEN P${gateway.corePort} → PC-CEN por P10`],
+    ["Troncal de datos",`${section.switchId} P${section.uplink} → SW-CEN P${section.corePort} → ${gateway.id} por SW-CEN P${gateway.corePort} → PC-CEN por P10`],
     ["Corriente y velocidad","Variador identificado → PLC existente → SW-CEN P9 → pasarela asignada. Disponible si la planta publica las señales por motor."],
   ];
   const takeoff=metering?.zone.find(item=>item.group===section.group);
@@ -424,11 +426,13 @@ function select(id) {
   el("wire-key").hidden=!(legacy.checked&&canWire()&&allWiring.checked||external());
   const url=new URL(location.href);
   const located=!el("location-tools").hidden;
+  url.searchParams.delete("hum");
   url.searchParams.set("vista",currentFrame);
   if(located)url.searchParams.set("equipo",fanId.value);else url.searchParams.delete("equipo");
   for(const [key,val] of Object.entries({capa:plantLayer.value||"red",cobertura:banner.plan.cfg.profile,piloto:banner.plan.cfg.pilot,red:banner.plan.cfg.topology,enlace:banner.plan.cfg.uplink,pasarela:banner.plan.cfg.edge?"yes":"no",solo:isolateLayer.checked?"1":"0"})){
     if(wiring())url.searchParams.set(key,val);else url.searchParams.delete(key);
   }
+  if(!wiring()&&isolateLayer.checked&&(thermalLayer()||plantLayer.value==="motores"))url.searchParams.set("capa",plantLayer.value);
   if(/^https?:$/.test(location.protocol)&&url.href!==location.href)history.replaceState(null,"",url);
   const route=network.routes.get(fanId.value);
   const [name,detail]=deviceDetail(id,route);
@@ -440,15 +444,15 @@ function select(id) {
   const details={
     general:["Línea completa","Sigue la pasta desde el cernido hasta la paleta. Pulsa una etiqueta para aislar el área."],
     inicio:["Preparación y formado","Cernido, dosificación y mezclado, amasado, prensado, extrusión y extendido sobre cañas."],
-    pre:["Presecado","12 motores con volutas más angostas y bastidor común. La diferencia de ancho con secado es visual, pendiente de medición."],
-    sec:["Secador de tres pisos","18 motores y 36 turbinas. Pulsa la etiqueta de un piso para ver los tres pares de motores a lo largo del secador."],
-    piso:["Un piso del secador","Tres pares a lo largo del piso. En cada par hay dos motores a lo ancho, con dos turbinas por motor."],
-    clima:["Dos zonas de proceso","Pulsa una etiqueta para aislar esa zona. La separación física de los recintos está pendiente de verificar."],
-    hu:["Humidificado",humid+" motores en el ejemplo. Se acondiciona la humedad de la pasta. El recinto independiente es una hipótesis."],
-    en:["Enfriado",cool+" motores en el ejemplo. El intercambiador de agua fría reduce la temperatura antes del acumulador."],
+    pre:["Presecado · 5 zonas","Cada zona tiene dos MV2 y dos MV2/3. Las cinco tomas descargan en un colector común. Selección actual · Zona "+route.fan.zone+" · "+route.fan.family+" · "+route.fan.id+"."],
+    sec:["Secador de tres pisos","24 motores y 48 turbinas en el modelo. Pulsa un piso para ver sus cuatro pares de motores."],
+    piso:["Un piso del secador","Cuatro pares de motores a lo largo del piso. Cada par tiene dos motores a lo ancho y cuatro turbinas."],
+    clima:["Enfriamiento humidificado","Cuatro motores en una cámara. Pulsa las etiquetas para distinguir la batería de agua fría y la regulación de humedad. T y HR indican temperatura y humedad relativa."],
+    hu:["Control de humedad","La regulación de humedad comparte cámara y ventilación con el enfriador. Las boquillas y el controlador son ilustrativos."],
+    en:["Enfriado","Cuatro motores recirculan aire por las baterías de agua fría. Las sondas de temperatura y humedad relativa se muestran como propuesta."],
     corte:["Acumulado y corte","Las cañas pasan del acumulador al peinado y al corte. Los arquillos se separan del producto."],
     empaque:["Envasado y despacho","Envasado, presión, detección de metal, peso, enfardelado, verificación del empaque y empaletado."],
-    air:["Corte transversal · "+locationFor(area.value),(route.section.group.paired?"Dos motores y cuatro descargas hacia abajo. ":"Cada turbina descarga hacia abajo. ")+(area.value==="hu"?"Acondicionamiento de humedad":area.value==="en"?"Batería fría":"Batería de agua caliente")+" sobre las cañas. "+(route.section.group.paired?"Retornos propuestos por el centro y los laterales.":"Retorno lateral propuesto.")],
+    air:["Corte transversal · "+locationFor(area.value),(route.section.group.paired?"Dos motores y cuatro descargas hacia abajo. ":"Cada turbina descarga hacia abajo. ")+(area.value==="en"?"Batería fría y control de humedad":"Batería de agua caliente")+" sobre las cañas. "+(route.section.group.paired?"Retornos propuestos por el centro y los laterales.":"Retorno lateral propuesto.")],
     io:["Gabinete de zona · "+route.section.key,"Diseño de instrumentación ilustrativo para "+locationFor(area.value).toLowerCase()+"."],
     central:["Gabinete central","Red de referencia, con pasarelas y equipos de control sujetos a verificación."],
   };
@@ -457,7 +461,7 @@ function select(id) {
   el("stage-caption").textContent=summary;
   const isDryer=route.section.key.startsWith("S");
   const isPre=area.value==="pre";
-  el("open-fan").href="ventilador.html?hum="+humid+(isDryer||isPre?"&equipo="+fanId.value:"");
+  el("open-fan").href="ventilador.html"+(isDryer||isPre?"?equipo="+fanId.value:"");
   document.querySelector('a[href^="ventilador.html"]').href=el("open-fan").href;
   el("open-fan").textContent=isDryer||isPre?"Ver conjunto "+fanId.value+" en 3D":"Ver motor del secador en 3D";
   el("open-fan").hidden=!external()&&!visibleGroups().length&&currentFrame!=="air";
@@ -533,6 +537,7 @@ function frame(name) {
   el("route-toggle").hidden=external()||(!groups.length&&!!layout.step(name));
   el("show-route").checked=name==="air";
   allWiring.checked=keep;
+  if(name==="hu"||name==="en")plantLayer.value=name==="hu"?"humedad":"serpentin";
   if(keep){plantLayer.value=previous;isolateLayer.checked=alone;ensureSec();}
   for(const button of frames)button.setAttribute("aria-pressed",button.dataset.frame===name);
   stages.value=[...stages.options].some(o=>o.value===name)?name:"";
@@ -546,7 +551,9 @@ function applyLayer() {
     const k=option.value;
     option.disabled=Object.hasOwn(installation.layers,k)?
       legacy.checked?!(["sensores","cables"].includes(k)&&canWire()||external()&&k==="cables"):!hasSec():
-      ["serpentin","retorno","canas"].includes(k)?!(canWire()||currentFrame==="air")||k==="serpentin"&&(currentFrame==="hu"||currentFrame==="air"&&area.value==="hu"):
+      k==="extraccion"?!["general","pre"].includes(currentFrame):
+      ["humedad","ambiente"].includes(k)?!(["general","hu","en","clima"].includes(currentFrame)||k==="humedad"&&currentFrame==="air"&&area.value==="en"):
+      ["serpentin","retorno","canas"].includes(k)?!(canWire()||currentFrame==="air"):
       !canWire()&&!["","seleccion"].includes(k);
   }
   if(plantLayer.selectedOptions[0]?.disabled)plantLayer.value="";
@@ -608,18 +615,7 @@ el("more").addEventListener("click",()=>view.zoom(1.18));
 bindPan(el("pan"),view);
 bindFullscreen(el("fullscreen"),canvas.closest(".viewer-panel"));
 const query=new URLSearchParams(location.search);
-const {humid,cool,pending}=window.plantaCableado.positions;
-for(let i=1;i<pending;i++)el("humid-count").add(new Option(i+" en humidificado · "+(pending-i)+" en enfriado",String(i)));
-el("humid-count").value=String(humid);
-el("distribution-note").textContent=`En el dibujo actual hay ${humid*2} ventiladores en humidificado y ${cool*2} en enfriado.`;
-el("distribution").addEventListener("submit",event=>{
-  event.preventDefault();
-  const url=new URL(location.href);
-  url.searchParams.set("hum",el("humid-count").value);
-  url.searchParams.set("vista",currentFrame);
-  url.searchParams.set("equipo",["hu","en"].includes(area.value)?groupOf(fanId.value).fans[0].id:fanId.value);
-  location.assign(url);
-});
+
 const initialMotor=fansById.has(query.get("equipo"))?query.get("equipo"):"SE-21";
 area.value=groupOf(initialMotor).area;
 setFans(initialMotor);
@@ -662,8 +658,8 @@ function renderMeteringBudget(pilot,rollout,ioParts) {
     ["Pasarela SIMATIC IOT2050",pilot.gateway,rate.gateway,rollout.gateway,rollout.gateway*rate.gateway],
     ["MicroSD industrial de 32 GB",pilot.gateway,rate.sd,rollout.gateway,rollout.gateway*rate.sd],
     ["Mini PC para el gemelo",1,rate.pc,1,rate.pc],
-    ["Switch de zona · SCALANCE XB008",pilot.switches,rate.zoneSwitch,rollout.switches-1,(rollout.switches-1)*rate.zoneSwitch],
-    ["Switch central · SCALANCE XB116",0,0,1,rate.coreSwitch],
+    ["Switch de zona · SCALANCE XB008",pilot.switches,rate.zoneSwitch,rollout.switches-2,(rollout.switches-2)*rate.zoneSwitch],
+    ["Switch central y presecado · SCALANCE XB116",0,0,2,2*rate.coreSwitch],
     ["Gabinetes, riel, bornes y fijaciones",1,rate.pilotCabinet,rollout.switches,(rollout.switches-1)*rate.zoneCabinet+rate.coreCabinet],
     ["Fuente aislada de 24 V CC",1,rate.supply,rollout.switches,rollout.switches*rate.supply],
     ["Salidas de 24 V CC con protección individual",pilot.protect,pilot.protect*rate.protectedOutput,rollout.protect,rollout.protect*rate.protectedOutput],
@@ -704,12 +700,12 @@ function renderMetering() {
   ]));
   showTable("fan-map",[...network.routes.values()].map(({fan,section,rtd,vibration,gateway})=>[
     fan.id,`${rtd.id} · ${rtd.ports[fan.id]}`,`${vibration.id} · ${vibration.ports[fan.id]}`,
-    `${section.switchId} P8 → SW-CEN P${section.corePort}`,`${gateway.id} · P${gateway.corePort}`,
+    `${section.switchId} P${section.uplink} → SW-CEN P${section.corePort}`,`${gateway.id} · P${gateway.corePort}`,
   ]));
   showTable("equipment-map",[
-    ...network.sections.flatMap(({rtd,vibration,switchId,group})=>[
+    ...network.sections.flatMap(({rtd,vibration,switchId,group,uplink})=>[
       ...[...rtd,...vibration].map(module=>[module.id,`${module.fans.length}/${module.capacity} entradas · ${switchId} P${module.switchPort}`,module.fans.join(", ")]),
-      [switchId,`${rtd.length+vibration.length+1}/8 puertos · P8 troncal`,group.fans.map(fan=>fan.id).join(", ")],
+      [switchId,`${rtd.length+vibration.length+1}/${uplink} puertos · P${uplink} troncal`,group.fans.map(fan=>fan.id).join(", ")],
     ]),
     ["SW-CEN",`${network.sections.length+2+network.gateways.length}/16 puertos`,fansById.size+" motores vía "+network.sections.length+" switches de zona"],
     ...network.gateways.map(gateway=>[gateway.id,`${gateway.fans.length} motores · SW-CEN P${gateway.corePort}`,gateway.fans.join(", ")]),
@@ -771,4 +767,7 @@ if(Object.hasOwn(installation.layers,query.get("capa"))&&hasSec()){
     applyLayer();focusSelectedFrame();select("");
   }
   else showNet(query.get("capa"),undefined,false);
+}else if(["extraccion","humedad","ambiente","motores","canas","serpentin","retorno"].includes(query.get("capa"))){
+  const desired=[...plantLayer.options].find(o=>o.value===query.get("capa"));
+  if(desired&&!desired.disabled){plantLayer.value=desired.value;setLayer();}
 }

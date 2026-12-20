@@ -1,35 +1,29 @@
 "use strict";
 
 globalThis.plantaCableado=(() => {
-  // Escenario visual de 80 ventiladores. El reparto y los códigos NO son un inventario de campo.
+  // Escenario de referencia UFBA, Pavan ML 2000. El reparto y los códigos NO son un inventario de campo.
   const level={axis:.773,scale:.17,heat:.477,rod:.375,pasta:.245};
   const floors=[.36,1.39,2.42];
-  const query=new URLSearchParams(globalThis.location?.search||"");
-  // Configuración de la maqueta acordada el 19/12. Cada posición es un motor con dos turbinas.
-  const pre=12,perFloor=6;
-  const pending=40-pre-floors.length*perFloor;
-  const requested=Number(query.get("hum"));
-  const humid=Number.isInteger(requested)&&requested>0&&requested<pending?requested:pending/2;
-  const cool=pending-humid;
-  const positions={pre,perFloor,humid,cool,pending};
-  const width=count=>.57+count*.49;
-  const huEnd=4.65+width(humid),enStart=huEnd+.10,enEnd=enStart+width(cool);
+  // Tabla 42 y aclaración de la p. 132. Se representan también los tres MV1 inactivos.
+  const pre=20,perFloor=8,cool=4;
+  const positions={pre,perFloor,cool};
   function group(area,key,left,right,base,count,first=1){
     const prefix=key.startsWith("S")?"SE":key;
-    const paired=prefix==="SE",stations=paired?count/2:count;
-    const step=(right-left-.25)/stations;
+    const paired=prefix==="SE"||area==="pre",stations=paired?count/2:count;
+    const margin=area==="pre"?0:.125,step=(right-left-2*margin)/stations;
     return {area,key,left,right,base,paired,stations,trayY:base+.92,cabinetX:(left+right)/2,
       fans:Array.from({length:count},(_,i)=>{
         const station=paired?Math.floor(i/2):i;
         return {id:prefix+"-"+String(first+i).padStart(2,"0"),station,
-          x:left+.125+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64):0};
+          zone:area==="pre"?Math.floor(i/4)+1:null,
+          family:area==="pre"?(i%4<2?"MV2":"MV2/3"):paired?"MV1":"Enfriador",
+          x:left+margin+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64):0};
       })};
   }
   const groups=[
-    group("pre","PS",-7.55,-1.35,.36,pre),
+    group("pre","PS",-8.35,-1.35,.36,pre),
     ...floors.map((base,i)=>group(String(i+1),"S"+(i+1),-1.15,4.45,base,perFloor,i*10+1)),
-    group("hu","HU",4.65,huEnd,.36,humid),
-    group("en","EN",enStart,enEnd,.36,cool),
+    group("en","EN",4.65,8.25,.36,cool),
   ];
   const byId=new Map(groups.flatMap(group=>group.fans.map(fan=>[fan.id,{fan,group}])));
   const trunkZ=1.71;
@@ -70,7 +64,7 @@ globalThis.plantaCableado=(() => {
       const rtd=allocate(group.fans,`RTD-${key}`,rtdCapacity,true);
       const vibration=allocate(group.fans,`IOL-${key}`,ioCapacity);
       [...rtd,...vibration].forEach((module,i)=>{module.switchPort=i+1;});
-      return {group,key,rtd,vibration,switchId:`SW-${key}`,corePort:index+1,uplink:8,
+      return {group,key,rtd,vibration,switchId:`SW-${key}`,corePort:index+1,uplink:rtd.length+vibration.length>=8?16:8,
         gateway:gatewayCount===2&&index>=3?"GW-02":"GW-01"};
     });
     const gateways=Array.from({length:gatewayCount},(_,index)=>{

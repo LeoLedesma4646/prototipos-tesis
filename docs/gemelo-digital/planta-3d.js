@@ -177,6 +177,14 @@ const legacy=el("legacy-mode");
 const isNet=()=>Object.hasOwn(installation.layers,plantLayer.value);
 const dryerView=()=>["sec","piso"].includes(currentFrame);
 const stockView=()=>["acumulado","corte"].includes(currentFrame);
+const stockCount=el("stock-count");
+function stockSummary(){
+  const count=stockCount.valueAsNumber;
+  const tonnes=(count*8.3/1000).toLocaleString("es-ES",{maximumFractionDigits:2});
+  const value=count?count+" cañas · "+tonnes+" t":"Vacío · 0 cañas";
+  el("stock-value").textContent=value;
+  stockCount.setAttribute("aria-valuetext",value);
+}
 const finishing=()=>stockView()||["peinado","sierra"].includes(currentFrame);
 const hasPanels=()=>finishing()||canWire()&&currentFrame!=="piso";
 let fromQuote=false;
@@ -274,6 +282,7 @@ function plant(currentId) {
     controlWires:plantLayer.value==="ambiente"||(!plantLayer.value&&el("control-wires").checked)||wiring()&&["red","cables",""].includes(plantLayer.value),
     labels:el("show-labels").checked&&!plantLayer.value&&!dimensions,travel:el("show-route").checked&&!plantLayer.value,
     open:el("open-chamber").checked&&currentFrame!=="air"&&!thermalLayer(),
+    stock:stockCount.valueAsNumber,
     pasta:!el("hide-pasta").checked,motors:true,panels:el("show-panels").checked&&!plantLayer.value&&currentFrame!=="piso"};
   if(wiring()){
     const isolated=isNet()&&isolateLayer.checked;
@@ -388,7 +397,11 @@ function setFans(selectedId) {
 
 function deviceDetail(id,route) {
   if(wiring()){const info=installation.detail(id,netPlan());if(info)return info;}
-  if(id.startsWith("banco-"))return ["Nivel "+id.slice(6),"Carriles de movimiento independiente. Las hebras sobre cada caña ilustran la ocupación variable. El inventario real requiere registrar entradas y salidas por nivel.","Acumulador · N"+id.slice(6),"Reserva temporal de cañas"];
+  if(id.startsWith("banco-")){
+    const level=Number(id.slice(6)),n=layout.rackLoads(stockCount.valueAsNumber)[level-1];
+    const detail=n?n+" cañas junto a la descarga. Ocupan aproximadamente "+(n*layout.rackPitch).toFixed(2).replace(".",",")+" m del nivel.":"Nivel libre para recibir más cañas.";
+    return ["Nivel "+level,detail+" Distribución simulada a 39,37 cañas por metro.","Acumulador · N"+level,"Reserva temporal de cañas"];
+  }
   if(id==="carga"||id==="descarga")return [id==="carga"?"Elevador de carga":"Elevador de descarga","Transferencia propuesta entre el transporte de cañas y los seis niveles. Verificar mecanismo y accionamiento en planta."];
   const descriptions={
     persona:["Persona de referencia","Altura ilustrativa de 1,70 m con casco, desde el piso. Permite comparar visualmente la línea y sus equipos.","Escala humana","Referencia de tamaño"],
@@ -467,6 +480,10 @@ function select(id) {
   el("wire-key").hidden=!(legacy.checked&&canWire()&&allWiring.checked||external());
   const url=new URL(location.href);
   if(fromQuote)url.hash="";
+  if(stockCount.valueAsNumber!==layout.defaultStock)url.searchParams.set("canas",stockCount.value);
+  else url.searchParams.delete("canas");
+  el("rack-stock").hidden=!stockView()||el("hide-pasta").checked||el("show-panels").checked;
+  if(stockView())stockSummary();
   url.searchParams.set("alcance",el("b-scope").value);
   const located=!el("location-tools").hidden;
   url.searchParams.delete("hum");
@@ -495,7 +512,7 @@ function select(id) {
     clima:["Dos cámaras independientes","Primero se regula la humedad y después se enfría la pasta. Selecciona una etiqueta para aislar la cámara."],
     hu:["Humidificado","Dos motores propuestos y cuatro turbinas. Las boquillas y el control de humedad son ilustrativos."],
     en:["Enfriado","Cuatro motores de referencia impulsan aire por baterías de agua fría. Las sondas de entrada y salida pertenecen a este recinto."],
-    acumulado:["Acumulador de cañas","Seis niveles · 15 × 2,5 × 5,5 m según la figura 80. Las hebras siguen colgadas hasta el peinado. En Más vistas puedes examinar una caña."],
+    acumulado:["Acumulador de cañas","Las cañas se agrupan en el extremo de la descarga, a 25,4 mm entre centros. Pulsa un nivel para consultar su reserva."],
     hebras:["Detalle de una caña","40 hebras dobladas sobre la caña · 80 extremos colgantes. Cantidad y grosor ilustrativos para distinguir el recorrido."],
     corte:["Acumulado y corte","Las cañas esperan en seis niveles. La descarga alimenta el peinado y la sierra antes de envasar."],
     empaque:["Envasado y despacho","Figura 81 · Cuatro CPL 85, una CPL 5K y dos rutas de agrupación. Activa Recorrido para seguir las cintas. La distribución es esquemática."],
@@ -687,6 +704,16 @@ el("reset").addEventListener("click",()=>{resetInspector();focusSelectedFrame();
 bindPan(el("pan"),view);
 bindFullscreen(el("fullscreen"),canvas.closest(".viewer-panel"));
 const query=new URLSearchParams(location.search);
+if(/^\d{1,4}$/.test(query.get("canas")||""))stockCount.value=query.get("canas");
+let stockFrame=0;
+stockCount.addEventListener("input",()=>{
+  stockSummary();
+  if(!stockFrame)stockFrame=requestAnimationFrame(()=>{
+    stockFrame=0;
+    resetInspector();
+    select(active);
+  });
+});
 
 const initialMotor=fansById.has(query.get("equipo"))?query.get("equipo"):"SE-21";
 area.value=groupOf(initialMotor).area;

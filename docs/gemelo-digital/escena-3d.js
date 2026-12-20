@@ -63,8 +63,17 @@ window.escena3D = (() => {
     }
     function path(points,color,width=2,dash=[],radius=0) { wires.push({points,color,width,dash,radius,layer,target}); }
     function pin(point,id,label,color) { pins.push({point,id,label,color,layer}); }
-    function label(point,id,text,side=0,color="#46535b") { labels.push({point,id,text,side,color,layer}); }
-    return {faces,wires,pins,labels,face,box,ring,loft,path,pin,label,mark,identify};
+    function label(point,id,text,side=0,color="#46535b",options={}) {
+      labels.push({point,id,text,side,color,layer,...options});
+    }
+    // Un único juego de caras para las piezas iguales de cada fila.
+    function repeatX(count,dx,draw){
+      if(!count)return;
+      const start=faces.length,batch={count,dx};
+      draw();
+      for(let i=start;i<faces.length;i++)faces[i].batch=batch;
+    }
+    return {faces,wires,pins,labels,face,box,ring,loft,path,pin,label,mark,identify,repeatX};
   }
 
   function depthLayer() {
@@ -80,11 +89,12 @@ window.escena3D = (() => {
     const program=gl.createProgram();
     gl.attachShader(program,shader(gl.VERTEX_SHADER,`
       attribute vec3 position, color;
+      attribute float shiftX;
       attribute vec4 surface;
       uniform vec4 rowX, rowY, rowZ;
       varying vec3 ink;
       void main(){
-        vec4 point=vec4(position,1.0);
+        vec4 point=vec4(position.x+shiftX,position.yz,1.0);
         gl_Position=vec4(dot(rowX,point),dot(rowY,point),dot(rowZ,point),1.0);
         vec3 eye=normalize(-rowZ.xyz);
         vec3 bisector=normalize(eye+vec3(-0.41,0.77,0.48));
@@ -109,7 +119,9 @@ window.escena3D = (() => {
       gl.vertexAttribPointer(location,size,gl.FLOAT,false,40,offset);
     }
     const rows=["rowX","rowY","rowZ"].map(key=>gl.getUniformLocation(program,key));
-    let previous, count=0;
+    const instancing=gl.getExtension("ANGLE_instanced_arrays");
+    const shifts=gl.createBuffer(),shiftX=gl.getAttribLocation(program,"shiftX");
+    let previous, count=0, batches=[];
     // La geometría permanece en la GPU al girar, desplazar o acercar el modelo.
     return function paint(faces,ctx,canvas,w,h,matrix) {
       if(gl.isContextLost())return false;
@@ -124,7 +136,14 @@ window.escena3D = (() => {
         count=faces.reduce((sum,f)=>sum+3*(f.points.length-2),0);
         const data=new Float32Array(count*10);
         let offset=0;
-        for(const {points,color,normal,metal} of faces) {
+        batches=[];
+        let lastBatch=null,start=0;
+        for(const {points,color,normal,metal,batch} of faces) {
+          if((batch||null)!==lastBatch){
+            if(offset>start)batches.push({first:start/10,n:(offset-start)/10,batch:lastBatch});
+            lastBatch=batch||null;
+            start=offset;
+          }
           const [r,g,b]=color;
           const vertex=p=>{
             for(let k=0;k<3;k++)data[offset++]=p[k];
@@ -136,10 +155,40 @@ window.escena3D = (() => {
             vertex(points[0]);vertex(points[i]);vertex(points[i+1]);
           }
         }
+        if(offset>start)batches.push({first:start/10,n:(offset-start)/10,batch:lastBatch});
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
         gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+        if(instancing){
+          const offsets=[];
+          for(const item of batches)if(item.batch){
+            item.shiftStart=offsets.length;
+            for(let i=0;i<item.batch.count;i++)offsets.push(i*item.batch.dx);
+          }
+          if(offsets.length){
+            gl.bindBuffer(gl.ARRAY_BUFFER,shifts);
+            gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(offsets),gl.STATIC_DRAW);
+          }
+        }
       }
       rows.forEach((row,i)=>gl.uniform4fv(row,matrix[i]));
-      gl.drawArrays(gl.TRIANGLES,0,count);
+      for(const {first,n,batch,shiftStart} of batches){
+        if(!batch){gl.drawArrays(gl.TRIANGLES,first,n);continue;}
+        if(instancing){
+          gl.bindBuffer(gl.ARRAY_BUFFER,shifts);
+          gl.enableVertexAttribArray(shiftX);
+          gl.vertexAttribPointer(shiftX,1,gl.FLOAT,false,4,shiftStart*4);
+          instancing.vertexAttribDivisorANGLE(shiftX,1);
+          instancing.drawArraysInstancedANGLE(gl.TRIANGLES,first,n,batch.count);
+          instancing.vertexAttribDivisorANGLE(shiftX,0);
+          gl.disableVertexAttribArray(shiftX);
+        }else{
+          for(let i=0;i<batch.count;i++){
+            gl.vertexAttrib1f(shiftX,i*batch.dx);
+            gl.drawArrays(gl.TRIANGLES,first,n);
+          }
+          gl.vertexAttrib1f(shiftX,0);
+        }
+      }
       ctx.drawImage(surface,0,0,w,h);
       return true;
     };
@@ -229,7 +278,20 @@ window.escena3D = (() => {
       projectForPick=project;
       projected=null;
       if(!layer?.(prepared,ctx,canvas,width,height,matrix)) {
-        const faces=projected=prepared.map(face=>({...face,points:face.points.map(project)}));
+        const faces=[];
+        // Sin WebGL se muestrean las cañas interiores según la escala de pantalla.
+        // Se mantienen ambos extremos de la cola y el paso real en primer plano.
+        for(const face of prepared){
+          const batch=face.batch;
+          const step=batch?Math.max(1,Math.ceil(5/(scale*Math.abs(batch.dx)))):1;
+          const last=batch?batch.count-1:0;
+          for(let i=0;;i=Math.min(last,i+step)){
+            const dx=i*(batch?.dx||0);
+            const points=face.points.map(([x,y,z])=>project([x+dx,y,z]));
+            faces.push({points,color:face.color});
+            if(i===last)break;
+          }
+        }
         for(const face of faces)face.depth=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
         faces.sort((a,b)=>a.depth-b.depth);
         for(const {points,color} of faces) {
@@ -255,12 +317,13 @@ window.escena3D = (() => {
       if(clean)return;
       const occupied=[];
       for(const label of geometry.labels.filter(pickable)) {
+        if(width<label.minWidth)continue;
         const [x,y]=project(label.point);
         if(x<0||y<0||x>width||y>height)continue;
         ctx.font=width<500?"600 11px Segoe UI, sans-serif":"600 12px Segoe UI, sans-serif";
         const bounds=ctx.measureText(label.text).width+(width<500?12:18);
         const left=Math.max(7,Math.min(width-bounds-7,x-bounds/2+label.side*(width<500?20:43)));
-        const top=Math.max(7,Math.min(height-30,y-46));
+        const top=Math.max(7,Math.min(height-30,y-(label.offsetY??46)));
         if(occupied.some(([a,b,w])=>left<a+w+5&&left+bounds+5>a&&Math.abs(top-b)<28))continue;
         occupied.push([left,top,bounds]);
         stroke([[x,y],[left+bounds/2,top+12]],label.color,1.15);
@@ -328,19 +391,36 @@ window.escena3D = (() => {
         if(gap<limit){limit=gap;nearestWire=id;}
       }
       if(nearestWire&&(!prepared.length||limit<=3))return nearestWire;
-      projected??=prepared.map(face=>({points:face.points.map(projectForPick),target:face.target}));
+      // Proyectar la primera caña una vez. Desplazar el punto de prueba en lugar
+      // de crear cientos de miles de caras para el resto de la hilera.
+      projected??=prepared.map(face=>({points:face.points.map(projectForPick),target:face.target,batch:face.batch}));
+      const origin=projectForPick([0,0,0]),unit=subtract(projectForPick([1,0,0]),origin);
       let best=-Infinity, selected="";
-      for(const {points,target} of projected) {
-        const [ax,ay,az]=points[0];
-        for(let i=1;i<points.length-1;i++) {
-          const [bx,by,bz]=points[i], [cx,cy,cz]=points[i+1];
-          const denominator=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
-          if(Math.abs(denominator)<1e-9)continue;
-          const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/denominator;
-          const v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/denominator;
-          if(u<0||v<0||u+v>1)continue;
-          const depth=u*az+v*bz+(1-u-v)*cz;
-          if(depth>best) {best=depth;selected=target;}
+      for(const {points,target,batch} of projected) {
+        const dx=(batch?.dx||0)*unit[0],dy=(batch?.dx||0)*unit[1],dz=(batch?.dx||0)*unit[2];
+        let first=0,last=batch?batch.count-1:0;
+        if(batch){
+          // Descartar de una vez las copias cuyo rectángulo no contiene el toque.
+          for(const [j,c,d] of [[0,x,dx],[1,y,dy]]){
+            const values=points.map(p=>p[j]),lo=c-Math.max(...values),hi=c-Math.min(...values);
+            if(Math.abs(d)<1e-8){if(lo>0||hi<0)last=-1;continue;}
+            first=Math.max(first,Math.ceil(Math.min(lo/d,hi/d)));
+            last=Math.min(last,Math.floor(Math.max(lo/d,hi/d)));
+          }
+        }
+        for(let copy=first;copy<=last;copy++){
+          const px=x-copy*dx,py=y-copy*dy;
+          const [ax,ay,az]=points[0];
+          for(let i=1;i<points.length-1;i++) {
+            const [bx,by,bz]=points[i], [cx,cy,cz]=points[i+1];
+            const denominator=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+            if(Math.abs(denominator)<1e-9)continue;
+            const u=((by-cy)*(px-cx)+(cx-bx)*(py-cy))/denominator;
+            const v=((cy-ay)*(px-cx)+(ax-cx)*(py-cy))/denominator;
+            if(u<0||v<0||u+v>1)continue;
+            const depth=u*az+v*bz+(1-u-v)*cz+copy*dz;
+            if(depth>best) {best=depth;selected=target;}
+          }
         }
       }
       return selected||nearestWire;

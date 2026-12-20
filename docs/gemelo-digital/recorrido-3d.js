@@ -115,20 +115,21 @@ window.recorrido3D=(()=>{
   }
   // Cada hebra sigue una curva continua sobre la caña y tiene dos extremos libres.
   function loadedRod(m,x,y,detail,close=false){
-    const r=.023;
+    const r=.007;
     m.ring([x,y,0],[[-1.19,0],[-1.19,r],[1.19,r],[1.19,0]],edge,close?32:detail?8:5,.25);
     // Densidad didáctica, 2,5 veces las 16 hebras de la primera vista de detalle.
     const strands=40,per=strands/4;
-    const radius=close?.0044:.0054, arc=close?12:detail?4:2, sides=close?8:3;
+    const radius=close?.0018:.0016, arc=close?12:detail?4:2, sides=close?8:3;
     for(let i=0;i<strands;i++){
       const z=-1.08+Math.floor(i/per)*.56+(i%per)*.48/(per-1);
       const bottom=y-.64+(i%3)*.003;
       if(!detail){
-        // En la línea completa se simplifica la sección, sin suprimir hebras.
-        const strip=(a,b,c,d)=>m.face([[a,b,z-.006],[c,d,z-.006],[c,d,z+.006],[a,b,z+.006]],i%2?gold:straw);
+        // Cinta delgada en diagonal para que la hebra se vea de frente y de lado.
+        const strip=(a,b,c,d)=>m.face([[a-.0015,b,z-.0015],[c-.0015,d,z-.0015],
+          [c+.0015,d,z+.0015],[a+.0015,b,z+.0015]],i%2?gold:straw);
         for(const s of [-1,1]){
-          strip(x+s*.029,bottom,x+s*.029,y);
-          strip(x+s*.029,y,x,y+.034);
+          strip(x+s*.0086,bottom,x+s*.0086,y);
+          strip(x+s*.0086,y,x,y+.009);
         }
         continue;
       }
@@ -143,13 +144,29 @@ window.recorrido3D=(()=>{
       if(close){m.face(tube[0],gold);m.face(tube.at(-1),gold);}
     }
   }
+  // Trieste §7.2.7.1, p. 131. El paso procede del cálculo de reserva.
+  // El reparto y el diámetro de caña son ilustrativos. Se deja libre el elevador.
+  const rackPitch=1/39.37,defaultStock=1500;
+  function rackLoads(stock=defaultStock){
+    const total=Math.min(2410,Math.max(0,Math.round(stock)));
+    const normal=[480,430,355,235,0,0],high=[510,510,510,510,370,0];
+    const extra=total>defaultStock;
+    const ratio=extra?(total-defaultStock)/(2410-defaultStock):total/defaultStock;
+    let sum=0,allocated=0;
+    return normal.map((base,i)=>{
+      sum+=extra?base+(high[i]-base)*ratio:base*ratio;
+      const n=Math.round(sum)-allocated;
+      allocated+=n;
+      return n;
+    });
+  }
   // Trieste, figura 80. Dimensiones propias del bastidor. Cada carro atiende un nivel.
   function rack(m,s,opts){
     const {left:a,right:b,x}=s, detailed=opts.frame!=="general";
     const box=(x,y,z,w,h,d,c=rail)=>m.box([x,y,z],[w,h,d],c);
     const lift="#277f82", bronze="#ab7038";
     const levels=Array.from({length:6},(_,j)=>.89+j*.866);
-    const guides=[a+.41,b-.41];
+    const guides=[a+.41,b-.41],loads=rackLoads(opts.stock);
     for(const side of [-1,1]){
       const z=side*1.195;
       for(let j=0;j<=5;j++){
@@ -168,15 +185,17 @@ window.recorrido3D=(()=>{
           box(x,y-.017,side*1.13,13.88,.024,.105,steel);
           if(detailed)for(const end of [a+.66,b-.66])box(end,y-.065,side*1.13,.15,.143,.143,bronze);
         }
-        const qty=[12,22,17,9,19,6][j];
-        const step=detailed?1:2;
-        if(opts.pasta)m.mark("canas",()=>{
-          for(let k=0;k<qty;k+=step)loadedRod(m,b-.92-.578*k,y+.014,detailed);
-        });
+        // Una cola continua hacia la descarga. El espacio libre queda junto a carga.
+        if(opts.pasta)m.mark("canas",()=>m.repeatX(loads[j],-rackPitch,()=>{
+          loadedRod(m,b-.82,y+.014,false);
+        }));
         box(b-.78,y-.15,1.255,.245,.179,.14,dark);
         box(b-.78,y-.15,1.332,.165,.082,.02,j===2?lift:steel);
       });
-      if(opts.labels&&opts.frame==="acumulado")m.label([b-.8,y,1.3],"banco-"+(j+1),"N"+(j+1),j%2?-.81:1.05,slate);
+      if(opts.labels&&opts.frame==="acumulado"){
+        const amount=opts.pasta?(loads[j]?loads[j]+" cañas":"libre"):"";
+        m.label([b-.8,y,1.3],"banco-"+(j+1),"N"+(j+1)+(amount?" · "+amount:""),4.8,slate,{minWidth:920,offsetY:12});
+      }
     });
     guides.forEach((cx,j)=>m.identify(j?"descarga":"carga",()=>{
       for(const z of [-1.125,1.125]){
@@ -683,7 +702,7 @@ window.recorrido3D=(()=>{
     if(frame==="general")return {center:[(rackEnd+19-28.4)/2,3.65,0],span:[rackEnd+52,25],yaw:-.19,pitch:.32};
     if(frame==="acumulado"||frame==="corte"){
       const include=frame==="corte"?4:0;
-      return {center:[rackStart+7.5+include/2,2.74,0],span:[16.84+include,8.98],yaw:-.59,pitch:.25};
+      return {center:[rackStart+7.5+include/2,2.74,0],span:[17.2+include,8.68],yaw:-.44,pitch:.18};
     }
     if(frame==="presec")return {center:[-.65,1.84,0],span:[29.3,10.6],yaw:-.34,pitch:.37};
     if(frame==="pre")return {center:[groups[0].cabinetX,1.08,0],span:[14.5,6.4],yaw:-.19,pitch:.63};
@@ -697,5 +716,5 @@ window.recorrido3D=(()=>{
     const sectionHeight=climate?4.06+.20*(b-a):tall?4.78:3.95;
     return {center:[(a+b)/2,tall?1.42:climate?.82:1,0],span:[b-a+2.2,sectionHeight],yaw:climate?-.29:-.49,pitch:climate?.74:.39};
   }
-  return {steps,blocks,step,scope,shown,viewGroups,groupStep,draw,home,chamberScale};
+  return {steps,blocks,step,scope,shown,viewGroups,groupStep,draw,home,chamberScale,rackLoads,rackPitch,defaultStock};
 })();

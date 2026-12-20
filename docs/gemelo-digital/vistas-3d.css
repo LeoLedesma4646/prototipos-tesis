@@ -424,3 +424,17 @@ body.vistas-3d { --ink:#20272b; --accent:#334951; --muted:#56626a; --border:#e0e
  .vistas-3d .view-locations h2{font-size:.95rem}
  .vistas-3d #network-dock select{max-width:11.45rem}
 }
+
+.rack-stock:not([hidden]){
+  display:grid;grid-template-columns:auto minmax(6rem,1fr) auto;gap:.5rem 1rem;
+  align-items:center;margin:.75rem 0 .25rem;padding:.35rem .8rem;
+  color:#263e55;background:#fff;border:1px solid #dce2e7;border-radius:7px;font-size:.88rem;
+}
+.rack-stock label{font-weight:600}
+#stock-count{width:100%;min-width:0;height:34px;margin:0;padding:0;cursor:pointer;accent-color:#244f7a}
+#stock-value{min-width:10rem;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:590px){
+  .rack-stock:not([hidden]){grid-template-columns:1fr auto;gap:.1rem .35rem;font-size:.8rem;padding:.55rem .55rem 0}
+  #stock-count{grid-column:1/-1;grid-row:2}
+  #stock-value{min-width:0}
+}

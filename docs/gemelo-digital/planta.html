@@ -24,17 +24,17 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=vista-16">
-  <script defer src="escena-3d.js?v=pavan-13"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=colas-21">
+  <script defer src="escena-3d.js?v=colas-21"></script>
   <script defer src="planta-equipos-3d.js?v=pavan-12"></script>
   <script defer src="planta-cableado.js?v=pavan-12"></script>
   <script defer src="conjunto-3d.js?v=escala-20"></script>
   <script defer src="trieste-3d.js?v=pavan-12"></script>
-  <script defer src="recorrido-3d.js?v=escala-20"></script>
+  <script defer src="recorrido-3d.js?v=colas-21"></script>
   <script defer src="red-banner.js?v=motores-19"></script>
   <script defer src="instalacion-3d.js?v=escala-20"></script>
   <script defer src="panel-banner.js?v=motores-19"></script>
-  <script defer src="planta-3d.js?v=escala-20"></script>
+  <script defer src="planta-3d.js?v=colas-21"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -122,6 +122,11 @@
             <p data-details></p>
           </div>
         </aside>
+      </div>
+      <div class="rack-stock" id="rack-stock" hidden>
+        <label for="stock-count">Reserva simulada</label>
+        <input type="range" id="stock-count" min="0" max="2410" step="10" value="1500">
+        <output id="stock-value" for="stock-count"></output>
       </div>
       <div class="stage-foot">
         <p id="stage-caption" role="status"></p>
@@ -376,7 +381,8 @@
       <details class="metrado-detail">
         <summary>Acumulación antes del peinado y el corte</summary>
         <p>El <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=141" target="_blank" rel="noopener">plano Pavan reproducido por Trieste, figura 80</a> indica seis niveles, 15 m de largo, 2,5 m de ancho y 5,5 m de altura. El texto concluye siete, pero el cálculo de cuatro niveles más dos concuerda con los seis del dibujo. Se usa el dibujo. El grupo de retirada y corte ocupa los 4 m siguientes en esa referencia.</p>
-        <p>Los niveles se mueven independientemente. Los elevadores, las cargas y la trayectoria por el tercer nivel son ilustrativos. Las ocho horas del ejemplo representan capacidad de reserva, no una espera fija. Las cotas documentadas se muestran con la opción Cotas.</p>
+        <p>La <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=141" target="_blank" rel="noopener">página 131, apartado 7.2.7.1</a>, usa 39,37 cañas por metro, 8,3 kg por caña y 15,3 m por nivel en el cálculo. El dibujo acota 15 m. La separación de centros es de unos 25,4 mm. Cada nivel desplaza su carga de forma independiente.</p>
+        <p>El control de reserva ilustra desde vacío hasta las 2 410 cañas del ejemplo de ocho horas. Se agrupan junto a la descarga para dejar sitio en la entrada. El reparto entre niveles es ilustrativo. La reserva permite absorber cambios de formato o paradas del empaque. Se deja un nivel libre para maniobras de carga.</p>
       </details>
       <details class="metrado-detail">
         <summary>¿Humidificado y enfriado son cámaras separadas?</summary>

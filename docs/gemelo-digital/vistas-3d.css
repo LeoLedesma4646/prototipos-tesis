@@ -190,6 +190,12 @@ body.vistas-3d { --ink:#20272b; --accent:#334951; --muted:#56626a; --border:#e0e
 .process-labels {padding:0 0 .65rem;align-items:center;}
 .process-labels button,.process-labels select {min-height:36px;padding:.4rem .68rem;font-size:.86rem;}
 .process-labels select {width:auto;max-width:100%;}
+@media(min-width:1100px){
+  .vistas-3d .process-labels #stage-select {max-width:11.25rem;flex:1 1 9rem;min-width:8rem;}
+  .vistas-3d .process-labels button {padding-inline:.55rem;}
+}
+#b-ext-status {color:#625436;}
+#b-ext-ports input[aria-invalid="true"] {outline:2px solid #a95237;}
 .plant-settings {display:flex;align-items:center;gap:.42rem .82rem;flex-wrap:wrap;margin:.55rem 0 0;}
 #stage-select {max-width:min(100%,17rem);}
 #stage-caption {font-size:.92rem;line-height:1.42;color:#45535a;}

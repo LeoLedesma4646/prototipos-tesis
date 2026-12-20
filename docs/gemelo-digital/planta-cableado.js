@@ -5,8 +5,8 @@ globalThis.plantaCableado=(() => {
   const level={axis:.773,scale:.17,heat:.477,rod:.375,pasta:.245};
   const floors=[.36,1.39,2.42];
   // Tabla 42 y aclaración de la p. 132. Se representan también los tres MV1 inactivos.
-  const pre=20,perFloor=8,cool=4;
-  const positions={pre,perFloor,cool};
+  const pre=20,perFloor=8,humid=2,cool=4;
+  const positions={pre,perFloor,humid,cool};
   function group(area,key,left,right,base,count,first=1){
     const prefix=key.startsWith("S")?"SE":key;
     const paired=prefix==="SE"||area==="pre",stations=paired?count/2:count;
@@ -16,14 +16,16 @@ globalThis.plantaCableado=(() => {
         const station=paired?Math.floor(i/2):i;
         return {id:prefix+"-"+String(first+i).padStart(2,"0"),station,
           zone:area==="pre"?Math.floor(i/4)+1:null,
-          family:area==="pre"?(i%4<2?"MV2":"MV2/3"):paired?"MV1":"Enfriador",
+          family:area==="pre"?(i%4<2?"MV2":"MV2/3"):paired?"MV1":area==="hu"?"Humidificador":"Enfriador",
           x:left+margin+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64):0};
       })};
   }
   const groups=[
     group("pre","PS",-8.35,-1.35,.36,pre),
     ...floors.map((base,i)=>group(String(i+1),"S"+(i+1),-1.15,4.45,base,perFloor,i*10+1)),
-    group("en","EN",4.65,8.25,.36,cool),
+    // Estimación de dos motores HU. Las cuatro unidades EN provienen del caso UFBA.
+    group("hu","HU",4.65,6.65,.36,humid),
+    group("en","EN",6.95,10.55,.36,cool),
   ];
   const byId=new Map(groups.flatMap(group=>group.fans.map(fan=>[fan.id,{fan,group}])));
   const trunkZ=1.71;

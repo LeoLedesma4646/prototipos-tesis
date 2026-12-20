@@ -97,5 +97,41 @@ globalThis.redBanner=(()=>{
     }
     return links;
   }
-  return {floors,locations,defaults,profiles,sizes,calculate,cableSpec,routeFor};
+  // Ampliación al resto de la línea. Se mantiene independiente la cotización del secador.
+  function extend(base,measures={}){
+    const {cfg}=base,{groups}=globalThis.plantaCableado;
+    const rack=globalThis.recorrido3D.step("acumulado");
+    const extra=[],points=[],feeds=[],links=[];
+    const p=groups[0],hu=groups.find(g=>g.area==="hu"),en=groups.find(g=>g.area==="en");
+    const counters=[{id:"AC-IN",x:rack.left+.13,y:.78,z:1.18},{id:"AC-OUT",x:rack.right-.13,y:1.24,z:1.18}];
+    function add(id,zone,x,fans,run){
+      const master={id,floor:0,zone,x,y:.98,z:1.99,ports:[],bank:0};
+      extra.push(master);
+      fans.forEach((fan,i)=>{
+        const count=fan.id.startsWith("AC-"),uid=fan.id+(count?"":"-I");
+        const area=count?"acumulado":globalThis.plantaCableado.byId.get(fan.id).group.area;
+        const measured=Number.isFinite(measures[uid])&&measures[uid]>0;
+        const raw=measured?measures[uid]:n(count?1.28+Math.abs(x-fan.x):zone==="Presecado"?
+          cfg.cross+(fan.z<0?cfg.depth:0)+cfg.pitch*Math.abs(x-fan.x)/.7:cfg.cross+Math.abs(fan.x-x)*1.55);
+        const required=allowance(raw,cfg);
+        const spec=count?{stock:null,state:required>20?"long":"ok",message:required>20?"Reubicar el maestro":"Cable por definir"}:cableSpec(required);
+        const row={area,uid,fan,motor:fan.id,count,side:count?"":"I",master:id,port:i+1,measured,raw,required,...spec};
+        master.ports.push(row);points.push(row);
+      });
+      const length=allowance(run,cfg);
+      master.network={from:"SW-OT",to:id,length,kind:"RJ45 / M12 D"};
+      links.push(master.network);
+      feeds.push({from:"PS-24",to:id,length});
+    }
+    for(let i=0;i<3;i++){
+      const bank=p.fans.slice(i*8,i*8+8);
+      const x=(bank[0].x+bank.at(-1).x)/2;
+      add("MA-PS"+(i+1),"Presecado",x,bank,3+Math.abs(x+1.45)*cfg.pitch/.7);
+    }
+    add("MA-FIN","Salida",en.right-.38,[...hu.fans,...en.fans,...counters],cfg.feed+16);
+    return {...base,masters:[...base.masters,...extra],ports:[...base.ports,...points],switchPorts:base.switchPorts+extra.length,
+      ethernet:[...base.ethernet,...links],feeders:[...base.feeders,...feeds],extra,points,feeds,links,
+      cErrors:base.cErrors+points.filter(a=>a.state==="long").length};
+  }
+  return {floors,locations,defaults,profiles,sizes,calculate,cableSpec,routeFor,extend};
 })();

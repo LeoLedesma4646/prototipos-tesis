@@ -9,7 +9,54 @@ globalThis.panelBanner=(()=>{
   const metrics=Object.fromEntries(distances.map(key=>[key,item(key)]));
   const choices=["profile","pilot","topology","uplink","edge"];
   const rows=new Map();
-  let plan,notify;
+  let plan,notify,line;
+  const measured={},additional=new Map();
+  function extension(){
+    line=globalThis.redBanner.extend(plan,measured);
+    const {points,links,feeds}=line;
+    const sum=rows=>fmt(rows.reduce((s,r)=>s+r.length,0));
+    const long=points.filter(p=>p.state==="long").length;
+    item("ext-totals").textContent=(line.ports.length-2)+" sensores de vibración, 2 de paso y "+line.masters.length+
+      " maestros en la línea con este perfil. Switch central con "+line.switchPorts+" puertos ocupados. "+
+      (line.switchPorts>8?"Prever un switch de 16 puertos. ":"")+
+      "La ampliación añade "+fmt(points.reduce((s,p)=>s+p.required,0))+" m de ramales IO-Link con reserva, "+sum(links)+" m de Ethernet y "+sum(feeds)+" m de alimentación de 24 V.";
+    for(const p of points){
+      if(!additional.has(p.uid)){
+        const input=node("input");input.type="number";input.min=".01";input.step="any";
+        input.setAttribute("aria-label","Ruta medida de "+p.uid+" en metros");
+        const row=addRow(item("ext-ports"),[p.uid,p.master,"P"+p.port,input,"",""]);
+        input.addEventListener("input",()=>{
+          if(input.validity.valid&&input.valueAsNumber>0)measured[p.uid]=input.valueAsNumber;
+          else delete measured[p.uid];
+          extension();notify(plan,"meters");
+        });
+        additional.set(p.uid,{input,row});
+      }
+      const {input,row}=additional.get(p.uid);
+      input.placeholder=fmt(p.raw);input.setAttribute("aria-invalid",String(!input.validity.valid));
+      row.cells[4].textContent=fmt(p.required)+" m";
+      row.cells[5].textContent=input.validity.valid?p.message:"Revisar medida";
+      row.classList.toggle("net-custom",p.measured);
+    }
+    const bad=[...additional.values()].some(x=>!x.input.validity.valid);
+    item("ext-status").textContent=[bad?"Hay medidas inválidas. Se muestra la estimación.":"",
+      long?long+" ramales exceden 20 m. Reubica el maestro.":"",
+      links.some(x=>x.length>100)?"Revisar troncales Ethernet de más de 100 m.":"",
+      "Confirmar caída de tensión y consumo de los detectores antes de dimensionar la fuente."].filter(Boolean).join(" ");
+    item("ext-export").disabled=bad;
+  }
+  function exportLine(){
+    const data=[["Línea · estimación",profiles[line.cfg.profile],"Switch OT",line.switchPorts,"puertos usados"],
+      ["Punto","Tipo","Maestro","Puerto","Origen","Ruta m","Con reserva m","Estado"],
+      ...line.ports.map(p=>[p.uid,p.count?"Detector de caña":"QM30VT3-KQP",p.master,p.port,p.measured?"Medición":"Propuesta",p.raw,p.required,p.message]),
+      [],["Ramal","Origen","Destino","Longitud con reserva (m)"],
+      ...line.ethernet.map(p=>["Ethernet",p.from,p.to,p.length]),
+      ...line.feeders.map(p=>["24 V CC",p.from,p.to,p.length]),
+      ["Ethernet","SW-OT",line.cfg.uplink==="wifi"?"Puente Wi-Fi":"Red OT",line.uplink],
+      ...(line.cfg.edge?[["Ethernet","SW-OT","Pasarela",line.local]]:[]),
+      [],["Control ambiental local, accionamientos y cableado de potencia fuera de este metrado."]];
+    save(data,"linea-pavan-"+line.cfg.profile+".csv");
+  }
   function node(tag,content){
     const el=document.createElement(tag);
     if(content!==undefined)el.textContent=content;
@@ -77,6 +124,7 @@ globalThis.panelBanner=(()=>{
   function refresh(rebuild,show){
     const {config,bad}=settings();
     plan=calculate(config);
+    extension();
     if(rebuild)createRows(show);
     const b=plan,errs=[];
     const star=calculate({...config,topology:"star"}),chain=calculate({...config,topology:"chain"});
@@ -155,10 +203,13 @@ globalThis.panelBanner=(()=>{
       ...Object.entries(plan.counts).map(([s,c])=>["Extensión M12 de "+s+" m",c,cfg.prices[s]??"",cfg.prices[s]==null?"Pendiente":(c*cfg.prices[s]).toFixed(2)]),
       ["Parcial solo equipos y extensiones","","",plan.subtotal??"Pendiente"],
       ["No incluye montaje, infraestructura, envío, impuestos ni servicios. Validar temperaturas, humedad, rutas y compatibilidad antes de instalar."]];
+    save(data,"red-banner-"+cfg.profile+"-"+cfg.topology+".csv");
+  }
+  function save(data,name){
     const csv=data.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
     const link=node("a");
     link.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
-    link.download="red-banner-"+cfg.profile+"-"+cfg.topology+".csv";
+    link.download=name;
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
   function init(onChange,show){
@@ -188,12 +239,14 @@ globalThis.panelBanner=(()=>{
       label.append(field);item("prices").append(label);
     }
     item("export").addEventListener("click",exportCSV);
+    item("ext-export").addEventListener("click",exportLine);
     item("defaults").addEventListener("click",()=>{
       for(const [k,v] of Object.entries(metrics))v.value=defaults[k];
       for(const key of Object.keys(custom))delete custom[key];
+      for(const [key,o] of additional){delete measured[key];o.input.value="";}
       onChange(refresh(true,show),"meters");
     });
     return refresh(true,show);
   }
-  return {init,get plan(){return plan;}};
+  return {init,get plan(){return plan;},get line(){return line;}};
 })();

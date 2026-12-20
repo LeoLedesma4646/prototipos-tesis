@@ -5,7 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <title>Línea GEA PAVAN 3D · Gemelo digital</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="application-name" content="Optimedo Digital">
+  <meta name="apple-mobile-web-app-title" content="Optimedo Digital">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Optimedo Digital">
+  <meta property="og:title" content="Optimedo Digital · Línea de pasta en 3D">
+  <meta property="og:description" content="Recorre la línea de pasta, aísla cada etapa y explora la red de sensores propuesta.">
+  <meta property="og:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1600">
+  <meta property="og:image:alt" content="Logo de Optimedo Digital">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="vistas-3d.css?v=vista-16">
   <script defer src="escena-3d.js?v=pavan-13"></script>
@@ -179,7 +196,7 @@
       </details>
       <details class="metrado-detail">
         <summary>04 · Humidificación, enfriamiento y ventiladores</summary>
-        <p>El plano asigna 2,5 m al humidificador y 4 m al enfriador. El diagrama de proceso también los distingue. Se dibujan consecutivos con una división entre ambos. La construcción real de la pared y los controles requiere inspección.</p><p>Trieste no enumera motores de recirculación por zona. La referencia de la UFBA aporta 20 para presecado, 8 por piso del secador y 4 en enfriado. Se proponen 2 más en humidificado. Los 50 motores y 100 turbinas del visor y el presupuesto quedan sujetos a inventario.</p>
+        <p>El plano asigna 2,5 m al humidificador y 4 m al enfriador. El diagrama de proceso también los distingue. Se dibujan consecutivos con una división entre ambos. La construcción real de la pared y los controles requiere inspección.</p><p>Trieste no enumera motores de recirculación por zona. La referencia de la UFBA aporta 20 para presecado, 8 por piso del secador y 4 en enfriado. La <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=132" target="_blank" rel="noopener">figura 72 de Trieste (p. 122)</a> no indica si el humidificador tiene ventiladores propios. Los dos motores de esa etapa son una hipótesis del modelo. Los 50 motores y 100 turbinas del visor y el presupuesto quedan sujetos a inventario.</p>
         <div class="source-links"><button class="button secondary" type="button" data-visit="clima">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=132" target="_blank" rel="noopener">Figura 72 · equipo 6</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=139" target="_blank" rel="noopener">Figura 76 · recorrido</a></div>
       </details>
       <details class="metrado-detail">
@@ -238,7 +255,7 @@
       </div>
       <dl class="net-summary" id="b-summary" aria-live="polite"></dl>
       <p id="b-quote-info"></p>
-      <p>Importes referenciales en USD. Los 50 motores incluyen 20 en presecado, 24 en secado, 2 propuestos en humidificado y 4 en enfriado. Se cotiza por motor y apoyo, independientemente del número de turbinas.</p>
+      <p>Importes referenciales en USD. La referencia brasileña describe 48 unidades de ventilación (20 en presecado, 24 en secado y 4 en enfriado). El presupuesto de línea completa calcula un motor por unidad y añade 2 motores en humidificado con sus sensores y cableado. Estos 2 son una estimación pendiente de recuento en planta. Se cotiza por motor y apoyo, independientemente del número de turbinas.</p>
       <details class="metrado-detail" id="b-extras">
         <summary>Desglose y costos adicionales</summary>
         <div class="metrado-table" tabindex="0" aria-label="Presupuesto por partida"><table class="banner-routes">

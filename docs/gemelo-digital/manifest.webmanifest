@@ -1,0 +1,16 @@
+{
+  "name": "Optimedo Digital",
+  "short_name": "Optimedo Digital",
+  "lang": "es",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "1600x1600",
+      "type": "image/png"
+    }
+  ]
+}

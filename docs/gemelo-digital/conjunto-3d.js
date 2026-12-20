@@ -56,7 +56,9 @@ window.conjuntoSecador=(()=>{
         }
       }
     });
-    component("eje",()=>cylinder([0,0,0],.084,1.84,"#97a6aa",24));
+    const spin=draw=>model.motion([1,center[0],center[1],pre?-4:-5],draw);
+    component("eje",()=>spin(()=>cylinder([0,0,0],.084,1.84,"#97a6aa",24)));
+    model.motion([4,k*.012,center[0],52],()=>{
     component("motor",()=>{
       cylinder([0,0,0],.394,.94,body,64);
       const fins=compact?10:32;
@@ -98,15 +100,20 @@ window.conjuntoSecador=(()=>{
         box([.399,.045,-.04],[.016,.159,.26],"#c1c9c7");
       }
     });
+    });
     for(const s of [1,-1]) {
       component(s===1?"izquierdo":"derecho",()=>{
         const z=a=>s*(fanDepth(a,pre)+gap);
         const shell=(profile,c,n,shine)=>ring([0,0,0],profile.map(([t,r])=>[z(t),r]),c,n,shine);
         // Disco posterior, cubo y corona delantera con boca abierta.
+        spin(()=>{
         shell([[.724,.066],[.724,.606],[.75,.64],[.782,.64],[.782,.108]],"#56686b",64);
         cylinder([0,0,z(.793)],.178,pre?.1065:.15,"#819095",32);
         cylinder([0,0,z(.879)],.088,pre?.02698:.038,shadow,6);
-        if(!cutaway) {
+        // Marca del cubo para seguir el giro desde la boca de la turbina.
+        if(id)box([.263,0,z(.793)],[.163,.041,.012],"#efb341");
+        });
+        if(!cutaway||cutaway==="frente"&&s<0) {
           // Voluta abierta en la tangente. La garganta y la boca rectangular
           // comparten la luz interior, sin una tapa cilíndrica que bloquee el paso.
           const section=(x,y,t)=>at([y,-x,z(t)]);
@@ -156,15 +163,19 @@ window.conjuntoSecador=(()=>{
             cylinder([.563*Math.cos(a),.563*Math.sin(a),z(1.998)],.016,.009,"#637779",8);
           }
         }
+        spin(()=>{
         const count=compact?12:36;
         for(let i=0;i<count;i++){
           const a=tau*i/count;
           const section=t=>[[.49,-.054],[.538,-.015],[.62,.005],[.62,.022],[.536,.002],[.49,-.035]]
             .map(([r,b])=>radial(a,r,b*s,z(t)));
           const a0=section(.78),a1=section(1.896);
-          if(compact)model.face([a0[0],a0[2],a1[2],a1[0]],shadow);
+          if(cutaway==="frente"&&s>0&&i===0){
+            model.loft([a0,a1],"#d59023",.3);model.face(a1,"#f0b84c");
+          }else if(compact)model.face([a0[0],a0[2],a1[2],a1[0]],shadow);
           else {model.loft([a0,a1],i%2?"#43565c":"#506267",.32);model.face(a1,metal);}
         }
+        });
       });
       if(points)model.mark("sensores",()=>model.identify(s===1?"apoyo-i":"apoyo-d",()=>{
         const [x,y,z]=mount(s);

@@ -425,6 +425,18 @@ body.vistas-3d { --ink:#20272b; --accent:#334951; --muted:#56626a; --border:#e0e
  .vistas-3d #network-dock select{max-width:11.45rem}
 }
 
+#cycle-play{background:#203e54;border:1px solid #203e54;color:white;min-width:6.2rem}
+#cycle-play:hover{background:#315670}
+#cycle-tools:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .7rem;padding:.4rem 0;font-size:.83rem;color:#455c6d}
+#cycle-tools :is(select,button){background:white;border:1px solid #c6d2da;border-radius:6px;min-height:36px;padding:0 .43rem;font:inherit;color:#24455d;width:auto;cursor:pointer}
+#cycle-time{accent-color:#234861;height:34px;padding:0;margin:0;min-width:72px;flex:1;cursor:pointer}
+@media(max-width:600px){
+  #cycle-tools:not([hidden]){gap:.2rem .36rem;font-size:.77rem}
+  #cycle-tools span{flex-basis:100%}
+  #cycle-time{flex-basis:100%}
+  #cycle-tools :is(select,button){padding:0 .2rem}
+  #cycle-shot{flex:1;min-width:0}
+}
 .rack-stock:not([hidden]){
   display:grid;grid-template-columns:auto minmax(6rem,1fr) auto;gap:.5rem 1rem;
   align-items:center;margin:.75rem 0 .25rem;padding:.35rem .8rem;

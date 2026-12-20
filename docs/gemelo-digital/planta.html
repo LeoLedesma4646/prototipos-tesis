@@ -24,17 +24,17 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=reserva-22">
-  <script defer src="escena-3d.js?v=colas-21"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=ciclo-23">
+  <script defer src="escena-3d.js?v=ciclo-23"></script>
   <script defer src="planta-equipos-3d.js?v=pavan-12"></script>
   <script defer src="planta-cableado.js?v=pavan-12"></script>
-  <script defer src="conjunto-3d.js?v=escala-20"></script>
-  <script defer src="trieste-3d.js?v=pavan-12"></script>
-  <script defer src="recorrido-3d.js?v=colas-21"></script>
+  <script defer src="conjunto-3d.js?v=ciclo-23"></script>
+  <script defer src="trieste-3d.js?v=ciclo-23"></script>
+  <script defer src="recorrido-3d.js?v=ciclo-23"></script>
   <script defer src="red-banner.js?v=motores-19"></script>
   <script defer src="instalacion-3d.js?v=escala-20"></script>
   <script defer src="panel-banner.js?v=motores-19"></script>
-  <script defer src="planta-3d.js?v=reserva-22"></script>
+  <script defer src="planta-3d.js?v=ciclo-23"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -97,6 +97,7 @@
           </div>
         </div>
         <div class="view-tools" aria-label="Controles de la vista">
+          <button class="button" type="button" id="cycle-play" aria-controls="plant-canvas cycle-tools">▶ Simular</button>
           <select id="camera-action" aria-label="Cambiar vista o zoom">
             <option value="" disabled selected>Vista y zoom</option>
             <option value="front">Frontal</option><option value="top">Superior</option>
@@ -107,6 +108,19 @@
 
           <button class="button secondary full-view" type="button" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
         </div>
+      </div>
+      <div id="cycle-tools" hidden>
+        <span>Movimiento ilustrativo · 12 s</span>
+        <input id="cycle-time" aria-label="Tiempo de simulación en segundos" type="range" min="0" max="12" step="0.01" value="0">
+        <select id="cycle-speed" aria-label="Velocidad de simulación"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <select id="cycle-shot" aria-label="Ver de cerca">
+          <option value="" disabled selected>Ver de cerca</option>
+          <option value="general">Línea completa</option><option value="extrusion">Extrusión</option>
+          <option value="extendido">Extendido en cañas</option><option value="sec">Tres pisos</option>
+          <option value="turbina">Turbina y motor</option><option value="air">Corte térmico</option>
+          <option value="sierra">Corte de pasta</option><option value="empaque">Empaque</option>
+        </select>
+        <button id="cycle-end" type="button">Finalizar</button>
       </div>
       <p class="viewer-instructions mouse-guide">Arrastra para girar. Usa Mayús y arrastra para panear. Acerca con la rueda y selecciona una pieza con un clic.</p>
       <p class="viewer-instructions touch-guide">Un dedo gira · Dos desplazan · Pellizca para acercar o alejar. En pantalla completa horizontal toca una pieza para ver su ficha o el fondo para salir.</p>

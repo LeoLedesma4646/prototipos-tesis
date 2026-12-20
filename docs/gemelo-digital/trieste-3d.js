@@ -57,7 +57,7 @@ window.trieste3D=(()=>{
       });
       legs(-22,2.25,1.7,1.7);
       box(-22,2.22,0,2.1,.2,2.1,dark);
-      for(let j=0;j<6;j++)box(-22,2.45+.21*j,0,1.84,.175,1.8,j%2?steel:light);
+      m.motion([4,.022,0,32],()=>{for(let j=0;j<6;j++)box(-22,2.45+.21*j,0,1.84,.175,1.8,j%2?steel:light);});
       turn(-22,0,[[3.6,.66],[4.03,.21],[4.43,.21],[4.43,0]]);
       turn(-22,0,[[.96,.17],[1.12,.17],[2.16,.8]]);
       box(-22.6,.91,0,1.47,.16,.16,edge);
@@ -85,7 +85,13 @@ window.trieste3D=(()=>{
     if(id==="amasado"){
       box(-18.05,4.45,0,2.23,.59,1.16);
       box(-18.05,4.76,0,2.16,.045,1.09,"#dbc494");
-      for(let j=0;j<5;j++)roll(-18.92+j*.43,4.66,0,.16,1.27,edge);
+      for(let j=0;j<5;j++){
+        const x=-18.92+j*.43;
+        m.motion([1,x,4.66,j%2?3:-3],()=>{
+          roll(x,4.66,0,.16,1.27,edge);
+          box(x,4.66,.638,.247,.026,.009,light);
+        });
+      }
       box(-18.7,4.04,0,.49,.24,.52,dark);
       return;
     }
@@ -108,18 +114,32 @@ window.trieste3D=(()=>{
       box(-16.42,3.53,0,.88,.68,2.83,edge);
       box(-16.42,3.1,0,.79,.24,2.66);
       box(-16.42,2.945,0,.69,.09,2.51,dark);
-      if(opts.pasta)for(let j=0;j<39;j++)box(-16.24,2.52,-1.14+j*.06,.032,.81,.026,gold);
+      if(opts.pasta)m.motion([3,2.925,.92,4],()=>{
+        for(let j=0;j<39;j++)box(-16.24,2.52,-1.14+j*.06,.032,.81,.026,gold);
+      });
       return;
     }
     legs(-15.17,2.33,1.69,2.86);
     for(const s of [-1,1])box(-15.21,1.25,s*1.42,2.02,1.96,.11,steel);
     for(let j=0;j<3;j++){
       const x=-15.94+.61*j,y=2.03-.438*j;
-      roll(x,y,0,.18,2.64,edge);
-      if(opts.pasta)for(let k=0;k<25;k++)box(x+.16,y-.297,-1.08+k*.09,.032,.66,.031,gold);
+      m.motion([1,x,y,-3],()=>{
+        roll(x,y,0,.18,2.64,edge);
+        box(x,y,1.325,.28,.032,.015,light);
+      });
+      if(opts.pasta)m.motion([3,y+.033,.78-j*.14,4],()=>{
+        for(let k=0;k<25;k++)box(x+.16,y-.297,-1.08+k*.09,.032,.66,.031,gold);
+      });
     }
-    box(-15.25,.61,0,2.18,.16,2.56,dark);
-    for(let j=0;j<6;j++)roll(-15.91+j*.31,.735,0,.034,2.46);
+    for(const side of [-1,1])box(-15.25,.61,side*1.2,2.18,.16,.14,dark);
+    m.motion([2,.31,0,4],()=>{
+      for(let j=0;j<6;j++){
+        const cx=-15.91+j*.31;
+        roll(cx,.735,0,.034,2.46);
+        if(opts.pasta)for(let h=0;h<25;h++)for(const side of [-1,1])
+          box(cx+side*.034,.455,-1.08+h*.09,.012,.56,.014,gold);
+      }
+    });
   }
   function divider(m,opts){
     m.identify("separador",()=>{
@@ -197,7 +217,7 @@ window.trieste3D=(()=>{
     const tag=(a,z,id,t,y=2.22)=>{if(detailed&&opts.labels)m.label([x+a,y,z],id,t,0,dark);};
     m.identify("envasado",()=>{
       belt(.25,8.43,0,0);
-      for(let j=0;j<27;j++)box(.31+j*.31,.819,0,.19,.12,.49,light);
+      m.motion([2,.31,0,14],()=>{for(let j=0;j<27;j++)box(.31+j*.31,.819,0,.19,.12,.49,light);});
       for(let j=0;j<4;j++){
         const a=1.28+1.66*j;
         machine("envasado",a,0);

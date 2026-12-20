@@ -168,6 +168,54 @@ function drawCabinets(model,assignment,cable,closeup) {
 
 const layout=window.recorrido3D;
 const el=id=>document.getElementById(id);
+const cycle=(()=>{
+  const play=el("cycle-play"),tools=el("cycle-tools"),time=el("cycle-time"),speed=el("cycle-speed");
+  let playing=false,seconds=0,previous=0,request=0,visible=true;
+  function tick(now){
+    request=0;
+    if(!playing||document.hidden||!visible)return;
+    if(!previous||now-previous>=1000/30-1){
+      if(previous)seconds=(seconds+Math.min(.25,(now-previous)/1000)*Number(speed.value))%12;
+      previous=now;
+      time.value=seconds;
+      view.seek(seconds);
+    }
+    request=requestAnimationFrame(tick);
+  }
+  function sync(){
+    cancelAnimationFrame(request);
+    previous=0;
+    if(playing&&visible&&!document.hidden)request=requestAnimationFrame(tick);
+    play.textContent=playing?"Ⅱ Pausar":tools.hidden?"▶ Simular":"▶ Seguir";
+  }
+  function end(){
+    playing=false;seconds=0;time.value=0;tools.hidden=true;view.seek(-1);sync();
+  }
+  const refreshFan=()=>{if(plantLayer.value==="ventilador"&&isolateLayer.checked)select(active)};
+  play.onclick=()=>{const start=tools.hidden;playing=!playing;tools.hidden=false;sync();if(start)refreshFan();};
+  time.oninput=()=>{playing=false;seconds=time.valueAsNumber;view.seek(seconds);sync();};
+  el("cycle-end").onclick=()=>{end();refreshFan();};
+  el("cycle-shot").onchange=event=>{
+    const name=event.target.value;
+    event.target.value="";
+    el("hide-pasta").checked=false;
+    el("show-panels").checked=false;
+    el("open-chamber").checked=true;
+    if(name==="turbina"){
+      frame("sec");
+      plantLayer.value="ventilador";isolateLayer.checked=true;setLayer();
+      view.set({yaw:-1.04,pitch:.22,zoom:1.48});
+    }else frame(name);
+  };
+  document.addEventListener("visibilitychange",sync);
+  if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;sync();
+  }).observe(canvas);
+  return {update(model){
+    play.hidden=!model.faces.some(face=>face.motion);
+    if(play.hidden&&!tools.hidden)end();
+  }};
+})();
 const external=()=>["io","central"].includes(currentFrame);
 const visibleGroups=()=>layout.viewGroups(currentFrame,area.value);
 const canWire=()=>!external()&&currentFrame!=="air"&&visibleGroups().length>0;
@@ -306,7 +354,7 @@ function plant(currentId) {
     return model;
   }
   if(motorLayer()&&isolateLayer.checked){
-    model.mark("ventilador",()=>window.conjuntoSecador.build(model,[x,y,z],layout.chamberScale,{id:currentId}));
+    model.mark("ventilador",()=>window.conjuntoSecador.build(model,[x,y,z],layout.chamberScale,{id:currentId,cutaway:el("cycle-tools").hidden?false:"frente"}));
   } else layout.draw(model,flags);
   if(plantLayer.value==="motores") {
     for(const face of model.faces)if(fansById.has(face.target))face.layer="motores";
@@ -525,7 +573,9 @@ function select(id) {
   };
   const [title,summary]=details[currentFrame]||[base?.name||section?.[1],base?.detail||""];
   el("scope-label").textContent=title;
-  el("stage-caption").textContent=el("show-panels").checked&&(finishing()||currentFrame==="general")
+  el("stage-caption").textContent=!el("cycle-tools").hidden&&plantLayer.value==="ventilador"&&isolateLayer.checked
+      ?"Una carcasa se oculta para mostrar el rodete. El álabe dorado permite seguir el giro del eje común. Vibración ampliada para la demostración."
+      :el("show-panels").checked&&(finishing()||currentFrame==="general")
     ?"Paneles ilustrativos del acumulado y corte. La figura 80 no especifica el cerramiento. Desactiva Paneles exteriores para ver el interior."
     :summary;
   const isDryer=route.section.key.startsWith("S");
@@ -537,7 +587,9 @@ function select(id) {
   el("wiring-title").textContent="Ruta de ejemplo · "+fanId.value+" · "+locationFor(area.value);
   showRoute(route);
   syncNet();
-  view.show(plant(fanId.value));
+  const model=plant(fanId.value);
+  cycle.update(model);
+  view.show(model);
 }
 elements.forEach(([id,name],i)=>{
   const button=document.createElement("button");

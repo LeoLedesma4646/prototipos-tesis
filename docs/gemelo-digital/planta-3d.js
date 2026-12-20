@@ -232,7 +232,7 @@ function syncNet(){
   el("b-tune").href="#banner-panel";
   el("open-toggle").hidden=hide||!canWire()||thermalLayer()||motorLayer()||plantLayer.value==="motores";
   el("panels-toggle").hidden=on||!hasPanels();
-  el("route-toggle").hidden=on||external()||(!stockView()&&!visibleGroups().length&&!!layout.step(currentFrame)&&currentFrame!=="air");
+  el("route-toggle").hidden=currentFrame==="hebras"||on||external()||(!stockView()&&!visibleGroups().length&&!!layout.step(currentFrame)&&currentFrame!=="air");
   if(!on)return;
   const plan=netPlan();
   const {modules,points}=installation.subset(plan,currentFrame,area.value,fanId.value,type);
@@ -389,7 +389,7 @@ function setFans(selectedId) {
 
 function deviceDetail(id,route) {
   if(wiring()){const info=installation.detail(id,netPlan());if(info)return info;}
-  if(id.startsWith("banco-"))return ["Nivel "+id.slice(6),"Carriles de movimiento independiente. Los haces de pasta ilustran ocupación variable. El inventario real requiere registrar entradas y salidas por nivel.","Acumulador · N"+id.slice(6),"Reserva temporal de cañas"];
+  if(id.startsWith("banco-"))return ["Nivel "+id.slice(6),"Carriles de movimiento independiente. Las hebras sobre cada caña ilustran la ocupación variable. El inventario real requiere registrar entradas y salidas por nivel.","Acumulador · N"+id.slice(6),"Reserva temporal de cañas"];
   if(id==="carga"||id==="descarga")return [id==="carga"?"Elevador de carga":"Elevador de descarga","Transferencia propuesta entre el transporte de cañas y los seis niveles. Verificar mecanismo y accionamiento en planta."];
   const descriptions={
     silos:["Dosificación de sémola","Los extractores alimentan la mezcla en seco. La válvula rotativa entrega la sémola al circuito neumático. Los silos se muestran a escala reducida.","Trieste · Figura 91","Alimentación de la prensa"],
@@ -495,7 +495,8 @@ function select(id) {
     clima:["Dos cámaras independientes","Primero se regula la humedad y después se enfría la pasta. Selecciona una etiqueta para aislar la cámara."],
     hu:["Humidificado","Dos motores propuestos y cuatro turbinas. Las boquillas y el control de humedad son ilustrativos."],
     en:["Enfriado","Cuatro motores de referencia impulsan aire por baterías de agua fría. Las sondas de entrada y salida pertenecen a este recinto."],
-    acumulado:["Acumulador de cañas","Seis niveles independientes · 15 × 2,5 × 5,5 m según la figura 80. Activa Recorrido para seguir una caña por el nivel 3 o Red IoT para ver los dos detectores."],
+    acumulado:["Acumulador de cañas","Seis niveles · 15 × 2,5 × 5,5 m según la figura 80. Las hebras siguen colgadas hasta el peinado. En Más vistas puedes examinar una caña."],
+    hebras:["Detalle de una caña","Cada hebra se dobla sobre la caña y cuelga por ambos lados. Se exagera el diámetro y se reduce la cantidad para distinguirlas."],
     corte:["Acumulado y corte","Las cañas esperan en seis niveles. La descarga alimenta el peinado y la sierra antes de envasar."],
     empaque:["Envasado y despacho","Figura 81 · Cuatro CPL 85, una CPL 5K y dos rutas de agrupación. Activa Recorrido para seguir las cintas. La distribución es esquemática."],
     air:["Corte transversal · "+locationFor(area.value),(route.section.group.paired?"Dos motores y cuatro descargas hacia abajo. ":"Cada turbina descarga hacia abajo. ")+(area.value==="hu"?"Distribución de humedad":area.value==="en"?"Batería de agua fría":"Batería de agua caliente")+" sobre las cañas. "+(route.section.group.paired?"Retornos propuestos por el centro y los laterales.":"Retorno lateral propuesto.")],
@@ -504,7 +505,9 @@ function select(id) {
   };
   const [title,summary]=details[currentFrame]||[base?.name||section?.[1],base?.detail||""];
   el("scope-label").textContent=title;
-  el("stage-caption").textContent=summary;
+  el("stage-caption").textContent=el("show-panels").checked&&(finishing()||currentFrame==="general")
+    ?"Paneles ilustrativos del acumulado y corte. La figura 80 no especifica el cerramiento. Desactiva Paneles exteriores para ver el interior."
+    :summary;
   const isDryer=route.section.key.startsWith("S");
   const isPre=area.value==="pre";
   el("open-fan").href="ventilador.html"+(isDryer||isPre?"?equipo="+fanId.value:"");
@@ -541,7 +544,7 @@ elements.forEach(([id,name],i)=>{
 });
 const frames=[...document.querySelectorAll("[data-frame]")];
 const stages=el("stage-select");
-const available=id=>["general","fig72","presec","piso","air","io","central"].includes(id)||layout.step(id)||layout.scope(id);
+const available=id=>["general","fig72","presec","piso","air","hebras","io","central"].includes(id)||layout.step(id)||layout.scope(id);
 const groupOf=id=>fansById.get(id).group;
 function focusCabinet() {
   const central=currentFrame==="central";
@@ -584,7 +587,7 @@ function frame(name) {
   el("pasta-toggle").hidden=!(canWire()||name==="air");
   el("panels-toggle").hidden=!hasPanels();
   if(!hasPanels())el("show-panels").checked=false;
-  el("label-toggle").hidden=external();
+  el("label-toggle").hidden=external()||name==="hebras";
   el("route-toggle").hidden=external()||(!groups.length&&!!layout.step(name));
   el("show-route").checked=name==="air";
   allWiring.checked=keep;

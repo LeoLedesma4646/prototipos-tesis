@@ -98,43 +98,39 @@ window.recorrido3D=(()=>{
       }
     }
   }
-  // Cerramiento ilustrativo con visores abiertos. Los extremos dejan libre el paso de producto.
+  // Envolvente opcional ilustrativa. La figura 80 no especifica materiales ni ventanas.
   function guards(m,s){
-    const high=s.id==="acumulado",n=high?10:2;
+    const high=s.id==="acumulado",n=high?5:2;
     const top=high?5.5:1.62,z=high?1.284:1.32;
-    const pitch=s.width/n,rows=high?3:1,base=high?.12:.42,h=(top-base)/rows;
+    const pitch=s.width/n,rows=high?6:1,base=high?.12:.42,h=(top-base)/rows;
     for(let k=0;k<n;k++){
       const x=s.left+(k+.5)*pitch;
       m.box([x,top-.025,0],[pitch-.012,.05,2*z],"#b3bec1");
       for(const d of [-1,1])for(let j=0;j<rows;j++){
         const y=base+(j+.5)*h;
-        const slab=(dx,dy,w,v,c)=>m.box([x+dx,y+dy,d*z],[w,v,.045],c);
-        const shade=k%2?"#c9d2d4":"#c5cfd1";
-        slab(0,-.36*h,pitch-.012,.28*h,shade);
-        slab(0,.36*h,pitch-.012,.28*h,shade);
-        for(const side of [-1,1])slab(side*.417*pitch,0,.166*pitch-.012,.44*h,shade);
-        slab(0,-.445*h,pitch-.014,.045,rail);
-        m.box([x+.412*pitch,y,d*(z+.034)],[.037,.18,.046],dark);
+        m.box([x,y,d*z],[pitch-.01,h-.008,.045],j%2?"#c7d1d3":"#c2cccf");
+        if(!j)m.box([x,base+.035,d*(z+.028)],[pitch-.012,.065,.015],rail);
       }
     }
   }
-  // Caña redonda y hebras discontinuas a lo ancho. Se mantienen colgadas hasta el peinado.
-  function loadedRod(m,x,y,detail){
+  // Cada hebra sigue una curva continua sobre la caña y tiene dos extremos libres.
+  function loadedRod(m,x,y,detail,close=false){
     const r=.023;
-    m.ring([x,y,0],[[-1.19,0],[-1.19,r],[1.19,r],[1.19,0]],edge,detail?8:5,.25);
+    m.ring([x,y,0],[[-1.19,0],[-1.19,r],[1.19,r],[1.19,0]],edge,close?32:detail?8:5,.25);
     const strands=detail?16:12,per=strands/4;
+    const radius=detail?.009:.012, arc=close?12:detail?4:2, sides=close?8:3;
     for(let i=0;i<strands;i++){
       const z=-1.04+Math.floor(i/per)*.56+(i%per)*.40/(per-1);
-      const w=detail?.016:.022;
       const bottom=y-.64+(i%3)*.003;
-      const strip=(a,b,c,d,color)=>m.face([[a,b,z-w],[c,d,z-w],[c,d,z+w],[a,b,z+w]],color);
-      for(const sign of [-1,1]){
-        const side=x+sign*.024;
-        strip(side,y,side,bottom,i%2?gold:straw);
-        if(detail)strip(side,y,x,y+.028,straw);
-      }
-      // Perfil transversal para conservar el espesor en vista lateral.
-      m.face([[x-.009,y,z],[x+.009,y,z],[x+.009,bottom,z],[x-.009,bottom,z]],gold);
+      const section=(angle,dy)=>Array.from({length:sides},(_,k)=>{
+        const a=tau*k/sides,dist=(r+radius)/Math.cos(Math.PI/(2*arc))+radius*Math.cos(a);
+        return [x+dist*Math.cos(angle),dy+dist*Math.sin(angle),z+radius*Math.sin(a)];
+      });
+      const tube=[section(0,bottom)];
+      for(let j=0;j<=arc;j++)tube.push(section(j*Math.PI/arc,y));
+      tube.push(section(Math.PI,bottom));
+      m.loft(tube,i%2?straw:gold);
+      if(close){m.face(tube[0],gold);m.face(tube.at(-1),gold);}
     }
   }
   // Trieste, figura 80. Dimensiones propias del bastidor. Cada carro atiende un nivel.
@@ -567,6 +563,10 @@ window.recorrido3D=(()=>{
   }
   function draw(m,opts){
     const {frame,area,labels,travel,arrow}=opts;
+    if(frame==="hebras"){
+      m.mark("canas",()=>m.identify("pasta",()=>loadedRod(m,0,.66,true,true)));
+      return;
+    }
     if(frame==="air"){thermal(m,opts);return;}
     const visible=steps.filter(s=>shown(frame,s.id));
     if(frame==="general"||frame==="empaque")head.packing(m,opts,rackEnd+4,step,drawStage);
@@ -632,6 +632,7 @@ window.recorrido3D=(()=>{
     }
   }
   function home(frame,area) {
+    if(frame==="hebras")return {center:[0,.36,0],span:[2.65,1.27],yaw:-1.16,pitch:.23};
     if(head.camera[frame])return head.camera[frame];
     if(frame==="empaque")return {center:[rackEnd+11.36,1,-2.15],span:[17.9,10],yaw:-.17,pitch:.81};
     if(frame==="general")return {center:[(rackEnd+19-28.4)/2,3.65,0],span:[rackEnd+52,25],yaw:-.19,pitch:.32};

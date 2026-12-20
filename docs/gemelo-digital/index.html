@@ -24,8 +24,13 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css?v=piloto-1">
+  <link rel="stylesheet" href="mecanismos.css">
+  <script defer src="escena-3d.js?v=pavan-13"></script>
+  <script defer src="conjunto-3d.js?v=escala-20"></script>
+  <script defer src="rotor-mecanico.js"></script>
+  <script defer src="mecanismos.js"></script>
   <script defer src="twin-browser.js?v=casos-2"></script>
-  <script defer src="app.js?v=casos-2"></script>
+  <script defer src="app.js?v=casos-3"></script>
   <script defer src="aislamiento.js?v=piloto-1"></script>
 </head>
 <body class="dashboard">
@@ -78,7 +83,7 @@
       <div class="case-head">
         <label>Escenario de prueba
           <select id="case-select" disabled>
-            <option value="rodamiento">Posible desgaste de rodamiento</option>
+            <option value="rodamiento">Vibración de rodamiento o rotor</option>
             <option value="fases">Desbalance de fases</option>
             <option value="sobrecarga">Sobrecarga del motor</option>
             <option value="velocidad">Pérdida de velocidad</option>
@@ -107,6 +112,102 @@
     </section>
 
     <div id="demo-info" hidden><span id="demo-threshold"></span><a href="ventilador.html?apoyos=2">Ver apoyos en 3D</a></div>
+    <section class="signal-section kpi-strip" aria-labelledby="signals-heading">
+      <div class="section-heading">
+        <h2 id="signals-heading">Indicadores del motor</h2>
+        <p id="last-reading" class="muted">Esperando lecturas</p>
+      </div>
+      <div id="signals" class="signals"></div>
+      <p id="demo-legend" class="muted chart-legend" hidden>Trazo continuo: lectura simulada. Trazo discontinuo: referencia aprendida.</p>
+      <template id="signal-card">
+        <article class="card signal">
+          <h3></h3>
+          <p class="reading"><strong>—</strong> <span></span></p>
+          <canvas role="img"></canvas>
+          <p class="reference muted"></p>
+          <p class="signal-quality"></p>
+        </article>
+      </template>
+    </section>
+
+    <section id="mechanism" class="card mech" aria-labelledby="mech-heading" hidden>
+      <header class="mech-head">
+        <h2 id="mech-heading">Cómo ocurre la falla</h2>
+        <select id="mech-part" aria-label="Hipótesis de vibración">
+          <optgroup label="Rodamiento">
+            <option value="outer">Pista exterior</option>
+            <option value="inner">Pista interior</option>
+            <option value="ball">Elemento rodante</option>
+          </optgroup>
+          <optgroup label="Rotor y eje">
+            <option selected value="rotor">Desequilibrio del rotor</option>
+            <option value="crack">Posible fisura del eje</option>
+            <option value="axial">Desalineación angular</option>
+          </optgroup>
+        </select>
+        <a id="mech-film" href="vibracion-xyz.mp4" target="_blank" rel="noopener">▷ Ver video XYZ</a>
+        <span id="mech-mode"></span>
+        <button type="button" id="mech-compare">Simular falla</button>
+      </header>
+      <div class="mech-main">
+        <div class="mech-stage">
+          <div id="mech-3d" hidden>
+            <div class="mech-viewport">
+              <canvas id="mech-fan" width="760" height="500" tabindex="0" aria-label="Ventilador doble en 3D. Arrastra o usa las flechas para girar."></canvas>
+              <canvas id="mech-labels" width="760" height="500" aria-hidden="true"></canvas>
+            </div>
+            <div class="mech-options">
+              <button id="mech-cut" type="button">Ver eje</button>
+              <button id="mech-home" type="button">Centrar</button>
+              <button id="mech-zoom" type="button">Acercar</button>
+              <button id="mech-view" type="button">Ver detalle</button>
+            </div>
+          </div>
+          <canvas id="mech-machine" width="340" height="278" role="img"></canvas>
+          <button id="mech-show" type="button" hidden>Ver conjunto 3D</button>
+          <div class="mech-motion">
+            <button id="mech-play" type="button">Pausar giro</button>
+            <input id="mech-angle" type="range" min="0" max="8" value="0" step=".001" aria-label="Avanzar manualmente el mecanismo en cámara lenta">
+          </div>
+        </div>
+        <div class="mech-plot">
+          <div class="mech-stat"><span id="mech-variable"></span><strong id="mech-value"></strong></div>
+          <canvas id="mech-scope" width="330" height="159" role="img"></canvas>
+          <div id="mech-axes" role="group" aria-label="Dirección que quieres explorar">
+            <button type="button" data-axis="0">Horizontal</button>
+            <button type="button" data-axis="1">Vertical</button>
+            <button type="button" data-axis="2">Axial</button>
+          </div>
+          <p id="mech-direction"></p>
+        </div>
+        <div class="mech-notes">
+          <span class="mech-kicker">Qué observar</span>
+          <h3 id="mech-title"></h3>
+          <p id="mech-story"></p>
+          <p id="mech-hint"></p>
+          <details id="mech-more">
+            <summary>Cómo comprobarlo</summary>
+            <p id="mech-check"></p>
+            <p id="mech-math"></p>
+          </details>
+        </div>
+      </div>
+      <details class="mech-guide">
+        <summary>Simulación en cámara lenta · Alcance, sensor y fuentes</summary>
+        <p>Las cifras del tablero son sintéticas. Los dibujos amplifican el movimiento. Pausa el giro y arrastra el control para examinar el contacto o comparar las velocidades. La hora del tablero controla la intensidad del ejemplo.</p>
+        <p>La demostración utiliza un único valor global en mm/s RMS. Los trazos por dirección son ejemplos de amplitud relativa, independientes del cálculo de salud y de las exportaciones. Una misma lectura global permite explorar varias hipótesis.</p>
+        <p>El conjunto 3D muestra las turbinas sin las carcasas. El ejemplo asigna X al movimiento horizontal, Y al vertical y Z al axial. Selecciona cada eje para aislar y ampliar esa componente del movimiento. La marca amarilla representa una masa excéntrica. El conjunto es ilustrativo y la asociación entre ejes y montaje debe verificarse.</p>
+        <p>El Banner QM30VT3-KQP entrega velocidad RMS y aceleración RMS de alta frecuencia por X, Y y Z. Registra la orientación del montaje para asignar horizontal, vertical y axial. Compara ambos apoyos con carga y RPM similares. Para localizar un defecto hacen falta datos espectrales o una forma de onda adecuada, además del código del rodamiento.</p>
+        <p>El ejemplo usa un eje horizontal y un rodamiento ideal de 8 bolas, con diámetro de bola igual a ¼ del diámetro primitivo, ángulo de contacto de 0° y pista exterior fija. Sustituye estos supuestos por datos del fabricante antes de interpretar frecuencias reales.</p>
+        <nav aria-label="Referencias del mecanismo">
+          <a href="https://info.bannerengineering.com/cs/groups/public/documents/literature/252274.pdf#page=27" target="_blank" rel="noopener">Banner · datos por eje</a>
+          <a href="https://evolution.skf.com/us/vibrations-help-find-faulty-components-3/" target="_blank" rel="noopener">SKF · rodamientos</a>
+          <a href="https://cdn.skfmediahub.skf.com/api/public/0901d196801082e3/pdf_preview_medium/0901d196801082e3_pdf_preview_medium.pdf#page=19" target="_blank" rel="noopener">SKF · rotor y dirección</a>
+          <a href="https://doi.org/10.1016/S0022-460X(03)00327-4" target="_blank" rel="noopener">Fisuras de eje</a>
+          <a href="https://www.energy.gov/sites/default/files/2014/04/f15/amo_motors_handbook_web.pdf" target="_blank" rel="noopener">DOE · motores</a>
+        </nav>
+      </details>
+    </section>
 
     <div class="indicators">
       <section class="card health" aria-labelledby="health-heading">
@@ -131,23 +232,10 @@
       </section>
     </div>
 
-    <section class="signal-section" aria-labelledby="signals-heading">
-      <div class="section-heading">
-        <h2 id="signals-heading">Señales del motor</h2>
-        <p id="last-reading" class="muted">Esperando lecturas</p>
-      </div>
-      <div id="signals" class="signals"></div>
-      <p id="demo-legend" class="muted chart-legend" hidden>Trazo continuo: lectura simulada. Trazo discontinuo: referencia aprendida.</p>
-      <template id="signal-card">
-        <article class="card signal">
-          <h3></h3>
-          <p class="reading"><strong>—</strong> <span></span></p>
-          <canvas role="img"></canvas>
-          <p class="reference muted"></p>
-          <p class="signal-quality"></p>
-        </article>
-      </template>
-      <section class="card phase-panel" id="phase-panel" aria-labelledby="phase-title">
+    <section class="signal-section" aria-label="Detalles eléctricos">
+      <details class="card phase-panel" id="phase-panel">
+        <summary>Corriente por fase y desbalance</summary>
+        <div id="phase-detail"></div>
         <div class="phase-head"><h2 id="phase-title">Corriente por fase</h2>
           <div class="phase-values" id="phase-values">
             <span>L1 <b>—</b></span><span>L2 <b>—</b></span><span>L3 <b>—</b></span>
@@ -161,7 +249,7 @@
         <details><summary>Cómo se calcula el desbalance de corriente</summary>
           <p>Tomamos la mayor diferencia absoluta entre una fase y la media, la dividimos entre la media y multiplicamos por 100. Se requieren las tres corrientes RMS del mismo instante y una media positiva. En monitoreo es informativo. Solo la demostración usa un límite ficticio de 10 % para simular una alerta. <a href="https://www.fluke-direct.com/pdfs/cache/www.fluke-direct.com/1760tr-basic/manual/1760tr-basic-manual.pdf#page=55" target="_blank" rel="noopener">Método de desviación máxima · Fluke</a></p>
         </details>
-      </section>
+      </details>
       <details class="card phase-panel" id="ir-compare">
         <summary>Aislamiento del motor · Comparar informes en MΩ</summary>
         <p>El desbalance compara las corrientes de L1, L2 y L3 en marcha. Un electricista puede comprobar por separado la resistencia de los devanados (Ω) y el aislamiento entre devanado y tierra (MΩ). El sensor de vibración no mide estas resistencias.</p>

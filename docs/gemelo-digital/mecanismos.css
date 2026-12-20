@@ -1,0 +1,110 @@
+.dashboard .mech{margin:0 0 1.1rem;padding:0;color:#20374c;overflow:hidden;--edge:#dce4ec;--blue:#205d94}
+.mech-head,.mech-motion,.mech-stat,.mech-guide nav,#mech-axes{display:flex;align-items:center;gap:.6rem}
+.mech-head{flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:.68rem 1rem;gap:.55rem 1rem}
+.mech-head h2,.mech h3,.mech p{margin:0}
+.mech-head select{width:auto;max-width:100%;border:1px solid #bccbd9;border-radius:6px;padding:.38rem .65rem}
+.mech button{background:#fff;color:#26445f;min-height:36px;border:1px solid #c8d5e1;border-radius:6px;font-weight:590;font-size:.82rem;padding:.36rem .7rem}
+.mech button:hover{background:#eef4fa}
+#mech-mode{margin-left:auto;font-size:.81rem;color:var(--muted);display:flex;gap:.48rem;align-items:center}
+#mech-mode:before{content:"";width:9px;height:9px;background:var(--dot,#426992);border-radius:50%}
+#mech-compare{background:#203e5a;color:white;border-color:#203e5a}
+#mech-compare:hover{background:#132f49}
+.mech-main{display:grid;grid-template-columns:35% 31% 1fr;align-items:center}
+.mech-main>div{min-width:0}
+.mech-stage{background:#fff;border-right:1px solid var(--edge);align-self:stretch;display:flex;flex-direction:column;justify-content:center;padding:.55rem .9rem .9rem}
+.mech canvas{display:block;max-width:100%;height:auto;width:100%;margin:auto}
+#mech-machine{max-width:340px;aspect-ratio:340/278}
+#mech-scope{max-width:390px;aspect-ratio:330/159;margin:.4rem auto}
+.mech-motion{justify-content:center;max-width:340px;width:100%;margin-inline:auto}
+.mech-motion button{min-width:7rem}
+.dashboard #mech-angle{border:none;padding:0;min-width:0;flex:1;accent-color:#254b72;cursor:ew-resize;height:36px}
+.mech-plot,.mech-notes{padding:1rem 1.35rem}
+.mech-stat{justify-content:space-between;font-size:.83rem;flex-wrap:wrap}
+.mech-stat strong{font-size:1.14rem;font-variant-numeric:tabular-nums}
+.mech-notes{border-left:1px solid var(--edge)}
+.mech-kicker{font-size:.72rem;letter-spacing:.1em;font-weight:700;color:#526a81;text-transform:uppercase}
+.mech h3{font-size:1.14rem;font-weight:640;line-height:1.24;margin-top:.3rem;letter-spacing:-.015em}
+.mech p,.mech summary,.mech-guide a{font-size:.87rem;line-height:1.48;margin-top:.55rem}
+.mech summary,.mech-guide a{color:var(--blue);font-weight:560}
+#mech-hint{border-left:3px solid #edb443;padding-left:.72rem}
+#mech-direction,#mech-math,.mech-guide p{color:var(--muted);font-size:.8rem}
+#mech-direction{min-height:3em}
+#mech-axes{gap:.22rem}
+#mech-axes button{flex:1;padding-inline:.25rem}
+#mech-axes [aria-pressed=true]{color:#164d82;background:#eaf3fc;border-color:#719cc3}
+.mech-guide{border-top:1px solid var(--edge);padding:.7rem 1rem}
+.mech-guide summary{margin:0;font-size:.8rem}
+.mech-guide nav{flex-wrap:wrap;gap:.25rem 1rem}
+@media(max-width:1020px){
+ .mech-main{grid-template-columns:46% 1fr}
+ .mech-notes{grid-column:1/-1;border-left:0;border-top:1px solid var(--edge)}
+}
+@media(max-width:700px){
+ .mech-main{grid-template-columns:minmax(0,1fr)}
+ .mech-head{display:grid;grid-template-columns:1fr auto;padding:.86rem;gap:.55rem}
+ .mech-head h2,.mech-head select{grid-column:1/-1}
+ #mech-mode{margin-left:0}
+ .mech-stage{padding:.25rem .8rem .6rem}
+ #mech-machine{max-width:294px}
+ .mech-plot,.mech-notes{padding:.94rem}
+ .mech button,.mech-head select{min-height:42px}
+ .mech-stat strong{font-size:1.04rem}
+}
+
+/* Tres indicadores. El desbalance se consulta desde la tarjeta de corriente. */
+.dashboard .kpi-strip{margin:0 0 1rem}
+.kpi-strip .section-heading{margin-bottom:.45rem}
+.dashboard #signals{grid-template-columns:repeat(var(--count,3),minmax(0,1fr))}
+.dashboard #signals .signal{
+ display:grid;grid-template-columns:auto minmax(66px,1fr);gap:0 .75rem;
+ align-content:start;align-items:center;min-width:0;padding:.78rem 1rem
+}
+.dashboard #signals .signal:is(.driver,.phase-alert){padding-top:calc(.78rem - 2px)}
+.dashboard #signals canvas{grid-area:1/2/4/3;margin:0;min-width:0;height:57px}
+.dashboard #signals :is(h3,.reading,.reference){grid-column:1;justify-self:start}
+.dashboard #signals .signal-quality{grid-column:1/-1;margin-top:.45rem;font-size:.8rem}
+.dashboard #signals .reference{margin-top:0;font-size:.76rem}
+#phase-link{display:block;grid-column:1/-1;justify-self:start;background:transparent;border:none;color:#1f5888;font-size:.81rem;font-weight:650;margin:.25rem 0 -.3rem;padding:.25rem 0}
+#phase-link:hover{text-decoration:underline}
+#phase-detail .signal{border:none;border-bottom:1px solid var(--border);border-radius:0;padding:.85rem 0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.15rem 1rem;margin-bottom:1rem}
+#phase-detail canvas{grid-area:1/2/5/3;height:74px}
+#phase-panel>summary{font-weight:600;color:var(--accent);font-size:.92rem}
+#demo-legend{font-size:.76rem;margin:.36rem 0 0}
+@media(max-width:930px){
+ .dashboard #signals{grid-template-columns:repeat(var(--count,3),minmax(0,1fr))}
+ .dashboard #signals .signal{display:flex;gap:0;align-items:flex-start;padding:.72rem}
+ .dashboard #signals .signal:is(.driver,.phase-alert){padding-top:calc(.72rem - 2px)}
+ .dashboard #signals canvas{height:38px;margin:.2rem auto}
+}
+@media(max-width:665px){
+ .dashboard #signals{grid-template-columns:minmax(0,1fr);gap:.4rem}
+ .dashboard #signals .signal{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 1rem;padding:.68rem .85rem}
+ .dashboard #signals .signal:is(.driver,.phase-alert){padding-top:calc(.68rem - 2px)}
+ .dashboard #signals .reading{margin:.1rem 0}
+ .dashboard #signals .reading strong{font-size:1.37rem}
+ .dashboard #signals .signal-quality{margin-top:.2rem}
+ .dashboard #signals canvas{height:45px}
+ #signals-heading{font-size:.94rem}
+ #phase-link{min-height:34px}
+}
+
+.dashboard #signals .signal.phase-alert{border-top:3px solid var(--dot)}
+.dashboard #signals .phase-alert #phase-link{color:var(--tone)}
+.mech-head select{min-width:0}
+@media(max-width:700px){.mech-head select{width:100%}}
+
+.mech,.mech-main,.mech-stage,.mech canvas,.mech-plot,.mech-notes,.mech-head,.mech-guide{background-color:white;background-image:none}
+.mech-viewport{position:relative;aspect-ratio:380/250}
+.mech #mech-labels{position:absolute;inset:0;pointer-events:none;background:transparent}
+.mech #mech-fan{cursor:grab;touch-action:none}
+.mech #mech-fan:active{cursor:grabbing}
+.mech-options{display:flex;gap:.5rem;justify-content:center;margin:.3rem auto .6rem}
+.mech-options button{font-size:.78rem;padding:.25rem .5rem}
+#mech-show{align-self:center;margin:0 auto .45rem}
+#mech-film{font-size:.87rem;color:#205d94;font-weight:600}
+#mech-axes button{min-width:0;font-size:.78rem;line-height:1.2}
+#mech-axes [aria-pressed=true]{background:white;box-shadow:inset 0 -2px currentColor}
+#mech-axes[aria-label="Dirección de vibración"] button:nth-child(1){color:#185d9f}
+#mech-axes[aria-label="Dirección de vibración"] button:nth-child(2){color:#0a786b}
+#mech-axes[aria-label="Dirección de vibración"] button:nth-child(3){color:#913e74}
+@media(max-width:700px){.mech-stage{border-right:0}.mech-head h2{grid-column:1}.mech-head #mech-film{grid-area:1/2;justify-self:end}}

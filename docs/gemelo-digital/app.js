@@ -219,10 +219,11 @@ function renderSignals(plant, bench, changed, latest = state.latest) {
   const signals=["vibration","current","rpm"].filter(s=>enabled.includes(s));
   if(plant&&enabled.includes("current"))signals.push("imbalance");
   $("phase-panel").hidden=!signals.includes("imbalance");
-  $("signals").style.setProperty("--count",Math.max(1,signals.length));
+  $("signals").style.setProperty("--count",Math.max(1,signals.filter(s=>s!=="imbalance").length));
   if (changed) {
     cards.clear();
     $("signals").replaceChildren();
+    $("phase-detail").replaceChildren();
     for (const signal of signals) {
       const fragment = $("signal-card").content.cloneNode(true);
       const card = fragment.querySelector("article");
@@ -230,7 +231,19 @@ function renderSignals(plant, bench, changed, latest = state.latest) {
       card.querySelector("h3").textContent = channelNames[signal];
       card.querySelector("canvas").setAttribute("aria-label", "Histórico de " + channelNames[signal].toLowerCase());
       cards.set(signal, card);
-      $("signals").append(fragment);
+      $(signal==="imbalance"?"phase-detail":"signals").append(fragment);
+      if(signal==="current"&&plant){
+        const link=document.createElement("button");
+        link.id="phase-link";
+        link.type="button";
+        link.setAttribute("aria-controls","phase-panel");
+        link.addEventListener("click",()=>{
+          $("phase-panel").open=true;
+          $("phase-panel").querySelector("summary").focus({preventScroll:true});
+          $("phase-panel").scrollIntoView({block:"center"});
+        });
+        card.append(link);
+      }
     }
   }
   for (const [signal, card] of cards) {
@@ -252,6 +265,8 @@ function renderSignals(plant, bench, changed, latest = state.latest) {
     if(signal==="imbalance"){
       card.querySelector(".reference").textContent=quality==="valid"?"Máxima desviación":latest?.current_a===0?"Media nula":"Se requieren tres fases";
       status.textContent=stale?"Lectura antigua":"";
+      const valid=quality==="valid";
+      $("phase-link").textContent=valid?"Desbalance "+num(latest.imbalance_pct,2)+" %  ›":"Ver detalle por fase  ›";
     }
     if(!latest)status.textContent="";
   }
@@ -286,8 +301,11 @@ function drawSignals() {
     const reference = samples.map((row) => row.references?.[key]);
     const values = measured.concat(reference).filter(Number.isFinite);
     if (values.length < 2 || samples.length < 2) continue;
-    const low = Math.min(...values);
-    const amplitude = Math.max(...values) - low;
+    // Mantener una escala mínima para no magnificar el ruido normal de marcha.
+    const bottom=Math.min(...values),top=Math.max(...values);
+    const limit=state.model?.references?.[state.latest?.regime]?.[signal]?.limit;
+    const amplitude=Math.max(top-bottom,Number.isFinite(limit)?limit:0);
+    const low=(top+bottom-amplitude)/2;
     const span = samples.at(-1).ts - samples[0].ts || 1;
     function plot(series, color, dashed) {
       ctx.beginPath();
@@ -311,6 +329,9 @@ function drawSignals() {
   if(!$("phase-panel").hidden)drawPhases();
 }
 
+$("phase-panel").addEventListener("toggle",()=>{
+  if($("phase-panel").open&&state?.run)drawSignals();
+});
 const phaseKeys=["current_l1_a","current_l2_a","current_l3_a"];
 const colors=["#245da6","#b65c1d","#7947a3"];
 function renderPhases(row){
@@ -575,7 +596,7 @@ const demoLevels=[
   ["urgente","Urgente","Avisar de inmediato a mantenimiento."]
 ];
 const caseNotes={
-  rodamiento:["La vibración crece a velocidad estable. Para investigar el rodamiento, compara ambos apoyos y su envolvente de alta frecuencia.",{vibration:"Aumento de vibración RMS",rpm:"Giro estable"}],
+  rodamiento:["La vibración aumenta a velocidad estable. Explora distintas causas y compara la dirección de la vibración y la frecuencia de los impactos.",{vibration:"Aumento de vibración RMS",rpm:"Giro estable"}],
   fases:["L1 sube y L2 baja. La corriente media puede permanecer estable y ocultar la diferencia entre fases.",{imbalance:"Diferencia entre las fases",current:"Media casi estable"}],
   sobrecarga:["Las tres fases consumen más corriente mientras el giro cae ligeramente. Contrasta la carga con el régimen de referencia.",{current:"Aumento en las tres fases",rpm:"Caída leve de velocidad"}],
   velocidad:["La velocidad cae y la corriente aumenta moderadamente. Comprueba la consigna de giro y la carga antes de atribuir una causa.",{rpm:"Pérdida de velocidad",current:"Mayor demanda de corriente",vibration:"Aumento leve de vibración"}]
@@ -596,9 +617,10 @@ function annotateDemo(demo,row){
   for(const [i,b] of Array.from($("case-levels").children).entries())b.setAttribute("aria-pressed",String(i===level));
   for(const [key,card] of cards){
     const label=caseNotes[demo.scenario][1][key];
-    const dominant=level>0&&row.driver===key;
+    const dominant=level>0&&(row.driver===key||key==="current"&&row.driver==="imbalance");
     card.dataset.tone=dominant?tone:"neutral";
-    card.classList.toggle("driver",dominant);
+    card.classList.toggle("driver",dominant&&key===row.driver);
+    card.classList.toggle("phase-alert",dominant&&key==="current"&&row.driver==="imbalance");
     const status=card.querySelector(".signal-quality");
     status.textContent=label?(row.ts<=demoStart+5*3600?"Referencia inicial":label):"";
     status.dataset.tone=card.dataset.tone;
@@ -700,6 +722,7 @@ async function startDemo() {
       renderIndicators(latest, true, false);
       renderSignals(true, false, !cards.size);
       annotateDemo(demo,latest);
+      window.motorLab?.update(demo.scenario, latest, model.references[reading.regime], levelFor(latest));
       if (changed && $("history").open) renderHistory();
     }
 

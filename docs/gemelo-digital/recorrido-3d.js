@@ -360,7 +360,7 @@ window.recorrido3D=(()=>{
         }
       }
     };
-    if(!opts.open||area==="pre")m.mark("retorno",deflect);
+    if(!opts.open)m.mark("retorno",deflect);
     if(area==="hu"){
       m.mark("humedad",()=>m.identify("hu",()=>{
         b(0,level.heat,1.095,.05,.05,.154,"#267d84");
@@ -577,6 +577,31 @@ window.recorrido3D=(()=>{
       }
     }
   }
+  // Referencia humana de 1,70 m, desde la suela hasta el casco, junto al secador.
+  function person(m){
+    const navy="#233d55",coat="#ec9729",shoe="#283339",gloves="#d6e0df";
+    const pos=(x,y,z)=>[2.38+x,y,4.12+z];
+    const body=(levels,color)=>{
+      const rings=levels.map(([y,rx,rz,x=0,z=0])=>Array.from({length:16},(_,i)=>{
+        const a=i*Math.PI/8;
+        return pos(x+rx*Math.cos(a),y,z+rz*Math.sin(a));
+      }));
+      m.loft(rings,color);m.face(rings[0],color);m.face(rings.at(-1),color);
+    };
+    for(const s of [-1,1]){
+      const x=.146*s;
+      body([[0,.069,.135,x,.036],[.064,.068,.136,x,.036],[.119,.059,.065,x]],shoe);
+      body([[.087,.071,.076,x],[.29,.077,.085,.137*s],[.51,.075,.078,.117*s,.025],[.79,.099,.104,.1*s],[.927,.096,.11,.096*s]],navy);
+      body([[.23,.079,.087,.14*s],[.26,.079,.087,.139*s]],gloves);
+      body([[.856,.038,.04,.263*s,.114],[.93,.047,.052,.267*s,.094],[.997,.036,.032,.264*s,.08]],gloves);
+      body([[.97,.049,.05,.264*s,.081],[1.119,.06,.065,.269*s,-.014],[1.341,.068,.075,.214*s],[1.39,.039,.06,.194*s]],navy);
+    }
+    body([[.879,.19,.121],[1.05,.165,.123],[1.29,.206,.135],[1.386,.213,.105],[1.431,.084,.085]],coat);
+    for(const y of [1.008,1.117])body([[y,.187,.131],[y+.035,.185,.133]],gloves);
+    body([[1.406,.058,.065],[1.454,.064,.065],[1.48,.082,.095,0,.015],[1.57,.094,.111],[1.632,.088,.096]],"#b18062");
+    body([[1.58,.104,.116],[1.61,.103,.115]],navy);
+    body([[1.607,.118,.147,0,.02],[1.624,.12,.146,0,.02],[1.627,.106,.116],[1.676,.084,.099],[1.7,.042,.057]],"#ffc42e");
+  }
   function draw(m,opts){
     const {frame,area,labels,travel,arrow}=opts;
     if(frame==="hebras"){
@@ -584,6 +609,10 @@ window.recorrido3D=(()=>{
       return;
     }
     if(frame==="air"){thermal(m,opts);return;}
+    if(frame==="general"&&!opts.layer){
+      m.identify("persona",()=>person(m));
+      if(labels||opts.dimensions)m.label([2.38,1.71,4.12],"persona","1,70 m",.1,"#865612");
+    }
     const visible=steps.filter(s=>shown(frame,s.id));
     if(frame==="general"||frame==="empaque")head.packing(m,opts,rackEnd+4,step,drawStage);
     for(const s of visible){

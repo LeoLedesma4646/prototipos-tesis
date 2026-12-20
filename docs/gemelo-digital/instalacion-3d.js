@@ -6,8 +6,11 @@ globalThis.instalacion3D=(()=>{
   const layers={red:"Red completa",cables:"Solo cables",iol:"Ramales IO-Link",ethernet:"Ethernet",dc:"Alimentación de 24 V",
     sensores:"Sensores",maestros:"Maestros IO-Link",postes:"Tótems y gabinete",salida:"Pasarela y nube",ruta:"Ruta de un motor"};
   const control=[-1.45,1.02,2.18];
-  const sw=[-1.55,1.25,2.36],ps=[-1.68,.78,2.36],gw=[-1.21,1.28,2.36];
-  const modem=[-2.32,1.83,2.23],remote=[-2.36,2.86,2.17];
+  // Metros. Las caras posteriores de los equipos DIN coinciden con el carril.
+  const ps=[-1.55,.91,2.1665],gw=[-1.36,1.15,2.212];
+  const modem=[-1.82,1.48,2.22],remote=[-1.89,2.12,2.17];
+  const portX=i=>-.0375+((i-1)%4)*.025;
+  const portY=i=>i>4?.04555:-.04555;
   const onFloor=(frame,area,m)=>frame!=="piso"||+area===m.floor;
   const plus=(p,d)=>p.map((v,i)=>v+d[i]);
   function subset(plan,frame,area,motor,layer){
@@ -24,10 +27,10 @@ globalThis.instalacion3D=(()=>{
     const {chain,modules,points}=subset(plan,frame,area,motor,layer);
     const floor=frame==="piso"||modules.length===1;
     const fit=(center,x,y,yaw=-.36,pitch=.31)=>({center,span:[x,y],yaw,pitch});
-    if(isolated&&layer==="salida")return fit([-1.82,1.95,2.26],3.65,3.22,-.28,.21);
+    if(isolated&&layer==="salida")return fit([-1.66,1.62,2.19],1.43,1.63,-.28,.21);
     if(isolated&&layer==="maestros"&&modules.length===1){
       const m=modules[0];
-      return fit([m.x,m.y,m.z],1.24,.89,-.35,.26);
+      return fit([m.x,m.y,m.z],.278,.232,-.28,.17);
     }
     if(plan.extra&&modules.some(m=>m.zone)){
       if(!isolated)return globalThis.recorrido3D.home(frame,area);
@@ -43,7 +46,7 @@ globalThis.instalacion3D=(()=>{
     }
     if(isolated&&layer==="sensores"&&points.length){
       const middle=points[0].fan;
-      if(net.pilotMode(plan.cfg.profile))return fit([middle.x+.06,middle.y+.10,middle.z],.73,.60,-1.33,.43);
+      if(net.pilotMode(plan.cfg.profile))return fit([middle.x,middle.y+.077,middle.z],.39,.25,-1.12,.51);
       return fit([5.85,floor?middle.y+.06:1.95,0],14.5,floor?2.54:4.18,-.21,floor?.79:.26);
     }
     if(isolated&&["dc","ethernet","postes"].includes(layer))
@@ -77,7 +80,7 @@ globalThis.instalacion3D=(()=>{
         for(let i=1;i<path.length;i++){
           const p=path[i-1],q=path[i],s=q.map((v,a)=>Math.abs(v-p[a]));
           if(s.filter(a=>a>.00001).length===1){
-            cube(p.map((v,a)=>(v+q[a])/2),s.map(v=>v||.012),color);
+            cube(p.map((v,a)=>(v+q[a])/2),s.map(v=>v||(kind==="iol"?.0048:.006)),color);
           }
         }
       }));
@@ -90,36 +93,40 @@ globalThis.instalacion3D=(()=>{
       const active=modules.includes(a);
       const stem="TO-"+a.id.slice(3);
       if(active)reveal("postes",stem,()=>{
-        const length=a.zone?a.y+.38:1.03;
-        cube(from([0,.415-length/2,-.146]),[.107,length,.115],"#88999f");
-        cube(from([0,a.zone?.032-a.y:-.59,-.146]),[.44,.065,.38],"#697d82");
-        cube(from([0,0,-.062]),[.804,.602,.045],"#bbc6c8");
-        cube(from([0,.308,.018]),[.845,.031,.255],"#819296");
-        for(const v of [-.357,.357])cube(from([v,0,-.016]),[.022,.55,.057],"#657779");
-        if(layer==="postes")tag(from([0,.296,.034]),stem,"Soporte · "+(a.zone||"P"+a.floor),.6);
+        const length=a.zone?a.y+.115:.69;
+        cube(from([0,.115-length/2,-.036]),[.04,length,.04],"#88999f");
+        cube(from([0,.123-length,-.036]),[.165,.016,.135],"#697d82");
+        cube(from([0,0,-.012]),[.224,.175,.008],"#bbc6c8");
+        cube(from([0,.115,.013]),[.235,.006,.117],"#819296");
+        if(layer==="postes")tag(from([0,.115,.034]),stem,"Soporte · "+(a.zone||"P"+a.floor),.6);
       });
       reveal("maestros",a.id,()=>{
-        cube(orig,[.626,.296,.093],"#273a43");
-        cube(from([0,0,.054]),[.535,.241,.028],"#495c62");
-        cube(from([-.147,.027,.072]),[.19,.053,.008],"#dbb04a");
-        cube(from([.116,.008,.072]),[.148,.080,.008],"#192c32");
+        // DXMR110-8K, plano Banner p. 9. Espesor aproximado de 16 mm.
+        cube(from([0,0,-.0015]),[.11,.06,.013],"#273a43");
+        cube(from([0,0,.00575]),[.102,.053,.0015],"#495c62");
+        cube(from([0,.006,.00725]),[.024,.009,.0015],"#e9b138");
+        cube(from([0,-.006,.00725]),[.024,.009,.0015],"#192c32");
+        for(const side of [-1,1]){
+          disc(from([.02*side,0,.0065]),.0045,.001,"#bac4ca",16);
+          disc(from([.02*side,0,.0075]),.00225,.0005,"#1b2a33",12);
+        }
         for(let i=1;i<=8;i++){
-          const up=i>4?1:-1,x=-.204+((i-1)%4)*.136;
-          cube(from([x,.161*up,0]),[.067,.083,.073],"#68777c");
-          cube(from([x,.196*up,0]),[.078,.024,.080],"#b5bfc0");
+          const up=i>4?1:-1,x=portX(i);
+          cube(from([x,.035*up,0]),[.013,.01,.013],"#68777c");
+          cube(from([x,.042*up,0]),[.015,.004,.015],"#b5bfc0");
           const mapped=a.ports.find(p=>p.port===i);
           const occupied=!!mapped;
           if(layer==="maestros"&&isolated&&labels&&focusModules.length===1){
-            m.pin(from([x,.238*up,.035]),mapped?"VT-"+mapped.uid:a.id,String(i),mapped?colors.iol:"#859095");
+            m.pin(from([x,.056*up,.007]),mapped?"VT-"+mapped.uid:a.id,String(i),mapped?colors.iol:"#859095");
           }
-          cube(from([x,.217*up,0]),[.055,.025,.053],occupied?colors.iol:"#25363d");
-          disc(from([x,.101*up,.069]),.008,.01,occupied?"#86cfac":"#839097",8);
+          cube(from([x,.044775*up,0]),[.012,.00155,.012],occupied?colors.iol:"#25363d");
+          disc(from([x,.021*up,.0065]),.0016,.0015,occupied?"#86cfac":"#839097",8);
         }
-        for(const side of [-1,1])for(const dy of [-.075,.075]){
-          cube(from([.332*side,dy,0]),[.061,.062,.067],"#87969a");
-          cube(from([.372*side,dy,0]),[.027,.068,.071],side>0?colors.eth:colors.dc);
+        for(const side of [-1,1])for(const dy of [-.0125,.0125]){
+          cube(from([.061*side,dy,0]),[.012,.012,.012],"#87969a");
+          cube(from([.06975*side,dy,0]),[.0055,.014,.014],side>0?colors.eth:colors.dc);
         }
-        if(!(layer==="maestros"&&isolated&&focusModules.length===1))tag(from([0,.219,.061]),a.id,a.id+(active?" · "+a.ports.length+"/8":" · tránsito"),.68);
+        if(!(layer==="maestros"&&isolated&&focusModules.length===1))tag(from([0,.058,.01]),a.id,a.id+(active?" · "+a.ports.length+"/8":" · tránsito"),.68);
       });
     }
     for(const row of points){
@@ -130,24 +137,26 @@ globalThis.instalacion3D=(()=>{
       const selected=motor===fan.id;
       reveal("sensores",sid,()=>{
 
-        const r=isolated&&layer==="sensores"?1.44:1;
-        cube(origin,[.099*r,.045*r,.093*r],"#273d42");
-        cube(plus(origin,[0,.027*r,0]),[.098*r,.016*r,.094*r],selected?"#c58c2b":colors.iol);
-        cube(plus(origin,[.016*r,.038*r,0]),[.043*r,.006*r,.036*r],"#dadcd4");
-        for(const dx of [-.039,.039])cube(plus(origin,[dx*r,.037*r,.034*r]),[.01,.006,.01],"#bfc9c7");
+        // QM30VT3-KQP de aluminio. Mismo volumen en vistas generales y aisladas.
+        cube(plus(origin,[0,.005,0]),[.03,.01,.03],"#273d42");
+        cube(plus(origin,[0,.0115,0]),[.03,.003,.03],selected?"#c58c2b":colors.iol);
+        cube(plus(origin,[0,.013125,0]),[.019,.00025,.012],"#dadcd4");
+        for(const dx of [-.0127,.0127])for(const dz of [-.0127,.0127])
+          cube(plus(origin,[dx,.0127,dz]),[.0027,.001,.0027],"#bfc9c7");
         const hint=net.pilotMode(plan.cfg.profile)&&isolated||layer==="sensores"||layer==="ruta"||frame==="piso"&&selected;
         if(hint&&(row.side==="I"||layer==="ruta"||net.pilotMode(plan.cfg.profile)))
           tag(origin,sid,row.motor+(layer==="ruta"||net.pilotMode(plan.cfg.profile)?" · "+side:""),sign*(net.pilotMode(plan.cfg.profile)?.94:.2),colors.iol);
       });
-      const pinx=a.x-.204+((port-1)%4)*.136;
-      const pin=[pinx,a.y+(port>4?.229:-.229),a.z];
+      const pinx=a.x+portX(port);
+      const pin=[pinx,a.y+portY(port),a.z];
       const height=fan.y+.153+.004*(port-1);
       const breakout=a.x+(port-4)*.055;
       const x=origin[0]+.065+sign*.017;
       // Ramales independientes por encima de las máquinas. Pasamuros de servicio agrupado.
-      const route=[origin,[x,origin[1],origin[2]],[x,height,origin[2]],
+      const start=plus(origin,[.015,.0066,0]),exit=pin[1]+Math.sign(portY(port))*.046;
+      const route=[start,[x,start[1],origin[2]],[x,height,origin[2]],
         [breakout,height,origin[2]],[breakout,height,1.72],[pinx,height,1.72],
-        [pinx,height,1.91],[pinx,pin[1],1.91],pin];
+        [pinx,height,2.062],[pinx,exit,2.062],[pinx,exit,a.z],pin];
 
       const tint=row.state!=="ok"?"#b34332":selected?"#00665d":["#387f77","#398b82","#549990"][(port-1)%3];
       line(route,cid,"iol",tint,selected?2.9:1.66);
@@ -156,89 +165,91 @@ globalThis.instalacion3D=(()=>{
     // El gabinete contiene la distribución de 24 V y la salida Ethernet de la instrumentación.
     reveal("postes","BM-OT",()=>{
       const b=(d,s,c)=>cube(plus(control,d),s,c);
-      b([0,-.769,0],[.163,.80,.143],"#71858a");
-      b([0,-1.014,0],[.68,.067,.563],"#4e686c");
-      b([0,0,-.098],[1.019,1.127,.072],"#b8c4c6");
+      b([0,-.65,0],[.075,.74,.075],"#71858a");
+      b([0,-1.005,0],[.35,.03,.31],"#4e686c");
+      b([0,0,-.098],[.5,.60,.016],"#b8c4c6");
       for(const sign of [-1,1]){
-        b([.499*sign,0,.035],[.038,1.13,.315],"#87999d");
-        b([0,.54*sign,.04],[1.015,.042,.32],"#758b91");
+        b([.244*sign,0,.019],[.012,.6,.25],"#87999d");
+        b([0,.294*sign,.019],[.5,.012,.25],"#758b91");
       }
-      for(const dy of [-.201,.241])b([0,dy,-.021],[.917,.067,.064],"#667c82");
-      tag(plus(control,[0,.54,.03]),"BM-OT","Gabinete IoT",-.61);
+      for(const dy of [-.11,.13])b([0,dy,-.079],[.45,.035,.022],"#667c82");
+      tag(plus(control,[0,.3,.03]),"BM-OT","Gabinete IoT",-.61);
     });
-    const device=(key,id,o,w,h,c)=>{
+    const device=(key,id,o,w,h,d,c)=>{
       reveal(key,id,()=>{
-        cube(plus(o,[0,0,-.114]),[w,h,.215],c);
-        cube(plus(o,[0,0,.006]),[w*.88,h*.85,.022],"#d1d9d9");
-        for(let i=0;i<5;i++)cube(plus(o,[(i-2)*w*.134,.233*h,.021]),[w*.074,.036,.009],"#516568");
-        cube(plus(o,[0,-.016,.023]),[w*.71,.022,.01],id==="PS-24"?colors.dc:colors.eth);
+        cube(plus(o,[0,0,-(d+.002)/2]),[w,h,d-.002],c);
+        cube(plus(o,[0,0,-.0015]),[w*.93,h*.9,.001],"#d1d9d9");
+        for(let i=0;i<5;i++)cube(plus(o,[(i-2)*w*.134,.38*h,-.0005]),[w*.074,.004,.001],"#516568");
+        cube(plus(o,[0,-.32*h,-.0005]),[w*.71,.005,.001],id==="PS-24"?colors.dc:colors.eth);
       });
     };
-    device("postes","PS-24",ps,.301,.373,"#7f8989");
+    device("postes","PS-24",ps,.07,.09,.0545,"#7f8989");
+    const fuse=i=>[-1.46+i*.007,.91,2.1676];
     reveal("postes","F-24",()=>{
-      const n=plan.masters.length;
-      for(let i=0;i<n;i++){
-        const p=[-1.437+i*(n>7?.034:.078),.79,2.317];
-        cube(p,[n>7?.029:.067,.327,.137],"#788891");
-        cube(plus(p,[0,.058,.074]),[.041,.084,.024],"#b27639");
+      for(let i=0;i<plan.masters.length;i++){
+        const p=fuse(i);
+        cube(plus(p,[0,0,-.0288]),[.0062,.1058,.0536],"#788891");
+        cube(plus(p,[0,.018,-.001]),[.005,.012,.002],"#b27639");
       }
     });
-    device("salida","SW-OT",sw,.376,.36,"#485966");
+    const wide=plan.switchPorts>8,sw=[-1.55,1.15,2.112+(wide?.109:.087)];
+    const cols=wide?4:2;
+    const swPort=i=>plus(sw,[(i%cols-(cols-1)/2)*.017,.026-Math.floor(i/cols)*.017,0]);
+    device("salida","SW-OT",sw,wide?.08:.045,wide?.117:.1,wide?.109:.087,"#485966");
     reveal("salida","SW-OT",()=>{
-      for(let i=0;i<(plan.switchPorts>8?16:8);i++){
-        const p=plus(sw,[-.127+i%4*.085,-.07-Math.floor(i/4)*.043+(plan.switchPorts>8?.086:0),.025]);
-        cube(p,[.065,.034,.034],i<plan.switchPorts?colors.eth:colors.dark);
+      for(let i=0;i<cols*4;i++){
+        cube(plus(swPort(i),[0,0,-.0005]),[.014,.012,.001],i<plan.switchPorts?colors.eth:colors.dark);
       }
       if(layer==="salida")tag(sw,"SW-OT","Switch OT",-.85);
     });
-    const swPort=i=>plus(sw,[-.127+i%4*.085,-.07-Math.floor(i/4)*.043+(plan.switchPorts>8?.086:0),.048]);
     const incoming=plan.ethernet.filter(c=>c.from==="SW-OT");
     if(plan.cfg.edge){
-      device("salida","GW-OT",gw,.228,.335,"#537175");
-      line(wire(plus(gw,[0,-.09,.02]),swPort(incoming.length+1),1.02,2.46),"E-GW","ethernet",colors.eth);
+      device("salida","GW-OT",gw,.037,.142,.1,"#537175");
+      line(wire(plus(gw,[0,-.03,0]),swPort(incoming.length+1),1.02,2.28),"E-GW","ethernet",colors.eth);
       if(layer==="salida")tag(gw,"GW-OT","Pasarela local",1.1);
     }
     for(const a of modules){
-      const out=[-1.437+plan.masters.indexOf(a)*(plan.masters.length>7?.034:.078),.74,2.392];
-      const input=[a.x-.384,a.y+.075,a.z];
+      const out=plus(fuse(plan.masters.indexOf(a)),[0,-.038,0]);
+      const input=[a.x-.0725,a.y+.0125,a.z];
       const x=input[0]-.068-a.floor*.042;
-      line([out,[out[0],.41,2.392],[x,.41,2.392],[x,.41,a.z],[x,input[1],a.z],input],"P-"+a.id,"dc",colors.dc);
+      line([out,[out[0],out[1],2.26],[out[0],.59,2.26],[x,.59,2.26],[x,.59,a.z],[x,input[1],a.z],input],"P-"+a.id,"dc",colors.dc);
     }
-    const aux=(to,id,dx)=>line(wire(plus(ps,[dx,.08,.02]),to,.50,2.417+dx*.15),"P-"+id,"dc",colors.dc,1.5);
+    const aux=(to,id,dx)=>line(wire(plus(ps,[dx,.028,0]),to,1.01,2.28+dx),"P-"+id,"dc",colors.dc,1.5);
     if(modules.length){
-      line([plus(ps,[.1,0,.027]),[-1.424,.78,2.387]],"P-F","dc",colors.dc,1.45);
-      aux(plus(sw,[-.14,.03,.02]),"SW",-.09);
-      if(plan.cfg.edge)aux(plus(gw,[.06,0,.02]),"GW",-.045);
+      line(wire(plus(ps,[.024,0,0]),plus(fuse(0),[0,.038,0]),.976,2.205),"P-F","dc",colors.dc,1.45);
+      aux(plus(sw,[0,-.04,0]),"SW",-.016);
+      if(plan.cfg.edge)aux(plus(gw,[0,.05,0]),"GW",-.008);
     }
     links.forEach((link,index)=>{
       const dest=mounted.find(a=>a.id===link.to);
       const src=mounted.find(a=>a.id===link.from);
-      const t=[dest.x+.384,dest.y+.075,dest.z];
-      const p=src?[src.x+.384,src.y-.075,src.z]:swPort(incoming.indexOf(link));
+      const t=[dest.x+.0725,dest.y+.0125,dest.z];
+      const p=src?[src.x+.0725,src.y-.0125,src.z]:swPort(incoming.indexOf(link));
       const x=t[0]+.08+.038*(index+1),y=src?p[1]:.17+.036*index;
       const z=src?dest.z:2.49-index*.013;
       line([p,[p[0],p[1],z],[p[0],y,z],[x,y,z],[x,y,t[2]],[x,t[1],t[2]],t],"E-"+link.to,"ethernet",colors.eth);
     });
     if(!modules.length)return;
     const radio=plan.cfg.uplink==="wifi";
-    device("salida","SAL-OT",modem,.312,.344,"#687780");
-    line(wire(swPort(incoming.length),modem,1.71,2.55),"WAN-OT","ethernet",colors.eth);
+    device("salida","SAL-OT",modem,.11,.14,.054,"#687780");
+    line(wire(swPort(incoming.length),modem,1.38,2.38),"WAN-OT","ethernet",colors.eth);
     if(radio){
-      aux(plus(modem,[0,-.13,0]),"RF",-.14);
+      aux(plus(modem,[0,-.046,0]),"RF",.018);
       reveal("salida","SAL-OT",()=>{
-        for(const dx of [-.11,.11])cube(plus(modem,[dx,.241,-.045]),[.026,.30,.03],"#49585e");
+        for(const dx of [-.037,.037])cube(plus(modem,[dx,.123,-.024]),[.009,.106,.009],"#49585e");
       });
     }
     reveal("salida","CLOUD-OT",()=>{
       for(const dy of [-.15,0,.15]){
         const p=plus(remote,[0,dy,0]);
-        cube(p,[.848,.129,.417],colors.dark);
-        cube(plus(p,[0,0,.216]),[.796,.087,.018],"#8291a0");
-        for(let i=0;i<4;i++)disc(plus(p,[.174+i*.05,0,.233]),.009,.01,"#a4dcbf",8);
+        cube(p,[.49,.105,.195],colors.dark);
+        cube(plus(p,[0,0,.102]),[.446,.074,.009],"#8291a0");
+        for(let i=0;i<4;i++)disc(plus(p,[.076+i*.035,0,.107]),.006,.006,"#a4dcbf",8);
       }
       tag(plus(remote,[0,.21,.05]),"CLOUD-OT","Nube · MQTT/TLS",.28,colors.cloud);
+      tag(plus(remote,[0,.21,.05]),"CLOUD-OT","Nube · símbolo sin escala",.28,colors.cloud);
       tag(modem,"SAL-OT",radio?"Puente Wi-Fi":"Red de planta",-.72,colors.cloud);
-      m.path([plus(modem,[0,.21,.05]),plus(remote,[0,-.256,.05])],colors.cloud,2,[4,5]);
+      m.path([plus(modem,[0,.07,0]),plus(remote,[0,-.202,0])],colors.cloud,2,[4,5]);
       if(layer==="salida"){
         m.path([sw,plus(sw,[0,.24,.24]),plus(modem,[.23,0,.24]),modem],colors.eth,1.7,[],5);
         if(plan.cfg.edge)m.path([sw,gw],colors.eth,1.7);
@@ -247,21 +258,21 @@ globalThis.instalacion3D=(()=>{
   }
   function detail(id,plan){
     const m=plan.masters.find(a=>a.id===id);
-    if(m?.zone)return [m.zone+" · "+m.id,m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?plan.cfg.profile==="dual"?"P1 a P4 para EN-03 y EN-04. P5 a P8 libres.":"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 libres.":""),"DXMR110-8K","Maestro IO-Link"];
-    if(m)return ["Maestro · piso "+m.floor,m.ports.length+" de 8 puertos activos. Entradas clase A, alimentación de 24 V y dos puertos de red. Se monta fuera de la cámara, hasta 70 °C y sin condensación.","Banner DXMR110-8K · "+id,"Maestro IO-Link"];
+    if(m?.zone)return [m.zone+" · "+m.id,"145 × 91,1 mm con conectores. "+m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?plan.cfg.profile==="dual"?"P1 a P4 para EN-03 y EN-04. P5 a P8 libres.":"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 libres.":""),"DXMR110-8K","Maestro IO-Link"];
+    if(m)return ["Maestro · piso "+m.floor,"145 × 91,1 mm con conectores. "+m.ports.length+" de 8 puertos activos. Entradas clase A, alimentación de 24 V y dos puertos de red. Se monta fuera de la cámara, hasta 70 °C y sin condensación.","Banner DXMR110-8K · "+id,"Maestro IO-Link"];
     const p=plan.ports.find(a=>id==="VT-"+a.uid||id==="IO-"+a.uid);
 
-    if(p)return [p.uid,"Apoyo "+(p.side==="I"?"izquierdo":"derecho")+" → "+p.master+" / P"+p.port+". Recorrido con reserva "+p.required.toFixed(2)+" m. "+p.message+" Verificar exposición térmica y humedad.",id.startsWith("VT-")?"Banner QM30VT3-KQP":"IO-Link · M12 A",p.motor+" · Piso "+p.floor];
+    if(p)return [p.uid,"Apoyo "+(p.side==="I"?"izquierdo":"derecho")+" → "+p.master+" / P"+p.port+". Recorrido con reserva "+p.required.toFixed(2)+" m. Sensor de 30 × 30 × 13,25 mm. "+p.message+" Verificar exposición térmica y humedad.",id.startsWith("VT-")?"Banner QM30VT3-KQP":"IO-Link · M12 A",p.motor+" · Piso "+p.floor];
     if(id.startsWith("TO-"))return ["Tótem exterior","Soporte de servicio para el maestro. Aprovechar una estructura existente si hay espacio, acceso y condiciones ambientales aptas.",id,"Montaje exterior"];
     if(id.startsWith("P-"))return ["Alimentación de 24 V CC","Ramal auxiliar protegido. Separar de la potencia de los motores. Verificar sección, corriente, caída de tensión y protección.",id,"Distribución de 24 V"];
     if(id.startsWith("E-"))return ["Ethernet industrial","Enlace de datos entre equipos. Los maestros requieren además alimentación de 24 V CC.",id,"Ethernet"];
     const names={
-      "SW-OT":["Switch OT",plan.switchPorts+" bocas utilizadas según el escenario. Reutilizar capacidad disponible si la red lo admite."],
+      "SW-OT":["Switch OT",(plan.switchPorts>8?"XB116 · 80 × 117 × 109 mm. ":"XB008 · 45 × 100 × 87 mm. ")+plan.switchPorts+" bocas utilizadas según el escenario. Reutilizar capacidad disponible si la red lo admite."],
       "SAL-OT":["Salida a la red OT",plan.cfg.uplink==="wifi"?"Puente exterior al punto de acceso autorizado. Validar cobertura, alimentación y cortes.":"Enlace a la red industrial y salida autorizada por el cortafuegos."],
       "WAN-OT":["Enlace de salida","Ethernet al punto de red de planta o al puente inalámbrico exterior."],
-      "GW-OT":["Pasarela local opcional","Integra otras señales y almacena muestras si se corta la comunicación. Puede ser un equipo autorizado existente."],
+      "GW-OT":["Pasarela local opcional","Referencia SIMATIC IOT2050 de 37 × 142 × 100 mm. Integra otras señales y almacena muestras si se corta la comunicación. Puede ser un equipo autorizado existente."],
       "CLOUD-OT":["Servicio IoT remoto","El trazo discontinuo representa publicación MQTT con TLS a través de la red autorizada. La nube es lógica. Este visor no transmite datos."],
-      "BM-OT":["Gabinete de instrumentación","Aloja la distribución de 24 V, la protección y el switch. Un gabinete existente puede cumplir esta función."],
+      "BM-OT":["Gabinete de instrumentación","Envolvente propuesta de 500 × 600 × 250 mm. Aloja la distribución de 24 V, la protección y el switch. Un gabinete existente puede cumplir esta función."],
       "F-24":["Protección de ramales","Una salida protegida por maestro más las cargas auxiliares. Dimensionamiento por personal autorizado."],
       "PS-24":["Fuente de 24 V CC",plan.extra?"Alimentaciones protegidas para los maestros. Verificar la carga adicional, la corriente de arranque y la caída de tensión.":"Los maestros y los sensores demandan "+plan.amps.toFixed(2)+" A de cálculo a 24 V. Faltan las cargas de red, las pérdidas y el margen."],
     };

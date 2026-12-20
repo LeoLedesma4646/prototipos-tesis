@@ -169,16 +169,18 @@ window.conjuntoSecador=(()=>{
       if(points)model.mark("sensores",()=>model.identify(s===1?"apoyo-i":"apoyo-d",()=>{
         const [x,y,z]=mount(s);
         const key=s===1?"apoyo-i":"apoyo-d";
-        box([x,y-.034,z],[.146,.067,.092],"#87999a");
-        box([x,y+.026,z],[.142,.06,.117],"#253b42");
-        box([x,y+.061,z],[.14,.013,.113],"#efa72f");
-        box([x+.013,y+.070,z],[.068,.007,.043],"#edf2ef");
-        for(const a of [-1,1])for(const d of [-1,1])box([x+a*.059,y+.072,z+d*.042],[.011,.012,.011],metal);
-        const lead=[[x+.07,y+.02,z],[x+.22,y+.035,z],[x+.265,y+.118,z],[x+.265,y+.29,z]].map(at);
+        // En la línea una unidad geométrica del ventilador equivale a 170 mm.
+        const mm=u=>u/170;
+        box([x,y-.029,z],[.157,.058,.104],"#87999a");
+        box([x,y+mm(5),z],[mm(30),mm(10),mm(30)],"#253b42");
+        box([x,y+mm(11.5),z],[mm(30),mm(3),mm(30)],"#efa72f");
+        box([x,y+mm(13.125),z],[mm(19),mm(.25),mm(12)],"#edf2ef");
+        for(const a of [-1,1])for(const d of [-1,1])box([x+a*mm(12.7),y+mm(12.7),z+d*mm(12.7)],[mm(2.7),mm(1),mm(2.7)],metal);
+        const lead=[[x+mm(15),y+mm(6.6),z],[x+.22,y+mm(6.6),z],[x+.265,y+.118,z],[x+.265,y+.29,z]].map(at);
         model.path(lead,"#344850",2.85,[],6);
         box([x+.265,y+.32,z],[.058,.113,.056],"#35454c");
         box([x+.265,y+.391,z],[.064,.045,.061],metal);
-        model.pin(at([x,y+.084,z]),key,s===1?"I":"D","#086d62");
+        model.pin(at([x,y+mm(14),z]),key,s===1?"I":"D","#086d62");
       }));
     }
     return model;

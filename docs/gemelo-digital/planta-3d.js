@@ -391,6 +391,7 @@ function deviceDetail(id,route) {
   if(id.startsWith("banco-"))return ["Nivel "+id.slice(6),"Carriles de movimiento independiente. Las hebras sobre cada caña ilustran la ocupación variable. El inventario real requiere registrar entradas y salidas por nivel.","Acumulador · N"+id.slice(6),"Reserva temporal de cañas"];
   if(id==="carga"||id==="descarga")return [id==="carga"?"Elevador de carga":"Elevador de descarga","Transferencia propuesta entre el transporte de cañas y los seis niveles. Verificar mecanismo y accionamiento en planta."];
   const descriptions={
+    persona:["Persona de referencia","Altura ilustrativa de 1,70 m con casco, desde el piso. Permite comparar visualmente la línea y sus equipos.","Escala humana","Referencia de tamaño"],
     silos:["Dosificación de sémola","Los extractores alimentan la mezcla en seco. La válvula rotativa entrega la sémola al circuito neumático. Los silos se muestran a escala reducida.","Trieste · Figura 91","Alimentación de la prensa"],
     cpl5:["CPL 5K","Ruta de 5 kg a 10 paquetes por minuto. La agrupación final se hace a mano.","Trieste · Figura 81","Envasado para hostelería"],
     cajas:["Agrupación y encajado","La segunda agrupadora incluye encajadora y precintadora. Su referencia es de 12 cajas por minuto.","Trieste · Figura 81","Empaque secundario"],

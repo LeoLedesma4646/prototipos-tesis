@@ -1,0 +1,465 @@
+"use strict";
+
+window.recorrido3D=(()=>{
+  const {groups,byId}=window.plantaCableado;
+  const hu=groups[4],en=groups[5];
+  // El dibujo reserva un espacio por conjunto. No representa una longitud levantada.
+  const shift=en.right-8.25;
+  const inlet=groups[0].left+5.35;
+  const blocks=[
+    ["inicio","Preparación y formado",-11.2+inlet,-5.43+inlet],
+    ["pre","Presecado",groups[0].left,groups[0].right],
+    ["sec","Secador",-1.15,4.45],
+    ["clima","Humidificado y enfriado",hu.left,en.right],
+    ["corte","Acumulado y corte",8.35+shift,11.33+shift],
+    ["empaque","Envasado y despacho",11.4+shift,18.67+shift],
+  ];
+  // El DOP contiene 19 etapas. El SIPOC también muestra el acumulado de cañas.
+  const steps=[
+    ["cernido","Cernido",-11.2,-10.22,"La harina fortificada pasa por el tamiz antes de la mezcla."],
+    ["mezclado","Dosificación y mezclado",-10.22,-9.18,"Se dosifican harina y agua para formar una mezcla uniforme."],
+    ["amasado","Amasado",-9.18,-8.15,"El amasado da cohesión a la mezcla que entra en la prensa."],
+    ["prensa","Prensado",-8.15,-7.17,"El tornillo de la prensa comprime la masa y alimenta la matriz."],
+    ["extrusion","Extrusión y trafilado",-7.17,-6.48,"La matriz forma los hilos de pasta larga."],
+    ["extendido","Extendido",-6.48,-5.43,"La extendedora cuelga la pasta en cañas y separa las puntillas."],
+    ["pre","Presecado",groups[0].left,groups[0].right,"Doce motores con dos turbinas cada uno. El aire caliente retira humedad superficial antes de la cámara principal."],
+    ["sec","Secado",-1.15,4.45,"Tres pisos con una fila central de motores en cada uno. Cada motor acciona una turbina por lado. La pasta cuelga en ambas bandas."],
+    ["hu","Humidificado",hu.left,hu.right,"La cámara acondiciona la humedad de la pasta después del secado."],
+    ["en","Enfriado",en.left,en.right,"La ventilación y el intercambio de calor reducen la temperatura antes del acumulador."],
+    ["acumulado","Acumulado",8.35,9.79,"Las cañas esperan temporalmente entre el enfriado y el peinado."],
+    ["peinado","Peinado",9.79,10.48,"Se ordenan los hilos para preparar su separación y corte."],
+    ["sierra","Corte",10.48,11.33,"Se retira la pasta de las cañas, se corta a longitud y se separan los arquillos."],
+    ["envasado","Envasado",11.4,12.75,"La bobina de película alimenta el envasado de las porciones de pasta."],
+    ["presion","Verificación de presión",12.75,13.59,"Se comprueba la presión del envase y se separan las unidades defectuosas."],
+    ["metal","Detección de metal",13.59,14.45,"El envase cruza el detector antes del control de peso."],
+    ["peso","Verificación de peso",14.45,15.36,"Se controla el peso de cada unidad y se separan los envases fuera de rango."],
+    ["fardo","Enfardelado",15.36,16.48,"Los paquetes se agrupan con el material de empaque secundario."],
+    ["revision","Verificación del empaque",16.48,17.35,"Se revisa el fardo. Si corresponde, se devuelve a enfardelado."],
+    ["paleta","Empaletado",17.35,18.67,"Se apilan los fardos en una paleta para el despacho."],
+  ].map(([id,name,left,right,detail],i)=>{
+    if(i<6){left+=inlet;right+=inlet;}
+    if(i>=10){left+=shift;right+=shift;}
+    return {id,name,left,right,detail,index:i+1,x:(left+right)/2,width:right-left};
+  });
+  const step=id=>steps.find(item=>item.id===id);
+  const scope=id=>blocks.find(b=>b[0]===id);
+  const groupStep=g=>g.key.startsWith("S")?"sec":g.area;
+  const shown=(frame,id)=>frame==="general"||frame===id||frame==="piso"&&id==="sec"||
+    (scope(frame)&&step(id).x>=scope(frame)[2]&&step(id).x<=scope(frame)[3]);
+  function viewGroups(frame,area){
+    return groups.filter(g=>shown(frame,groupStep(g))&&(frame!=="piso"||area===g.area));
+  }
+  const steel="#b9c4c7",rail="#64777f",edge="#879ba2",dark="#455a63",light="#d4dcdc",flour="#e5dcc2",
+    gold="#d7ae63",straw="#e1bd72",wrap="#a9bfbc",tube="#a87049",slate="#50636c";
+  const chamberScale=window.plantaCableado.level.scale;
+  const tau=2*Math.PI;
+  // Revestimiento opcional. Deja una ventana de paso para las cañas.
+  function enclosure(m,g){
+    const {left,right,base,area}=g;
+    const width=right-left,mid=(left+right)/2;
+    const dryer=groupStep(g)==="sec";
+    const roof=!dryer||area==="3";
+    const accent=area==="hu"?"#6b898b":area==="en"?"#708799":"#78878e";
+    const n=Math.max(2,Math.round(width/.73)),pitch=width/n;
+    const b=(x,y,z,w,h,d,c)=>m.box([x,base+y,z],[w,h,d],c);
+    for(const sign of [-1,1]){
+      const z=1.555*sign;
+      b(mid,.496,z,width,.99,.042,rail);
+      for(let i=0;i<n;i++){
+        const x=left+pitch*(i+.5);
+        b(x,.499,z+.036*sign,pitch-.018,.946,.062,i%2?"#c9d2d4":"#c5cfd1");
+        b(x,.085,z+.071*sign,pitch-.02,.076,.012,accent);
+        for(const y of [.19,.804])b(x-pitch*.419,y,z+.081*sign,.029,.079,.029,edge);
+        b(x+pitch*.375,.488,z+.085*sign,.03,.122,.032,dark);
+        if(i===0||i===n-1){
+          b(x,.637,z+.075*sign,.173,.166,.016,edge);
+          b(x,.637,z+.086*sign,.142,.136,.012,slate);
+        }
+      }
+      if(roof){
+        for(const height of [1.198,1.34])b(mid,height,1.423*sign,width,.023,.02,rail);
+        for(let i=0;i<=n;i++)b(left+pitch*i,1.174,1.423*sign,.021,.331,.022,rail);
+      }
+      const x=sign>0?right:left;
+      b(x,.537,0,.046,.902,1.36,steel);
+      b(x,.098,0,.047,.144,3.08,steel);
+      b(x,.914,0,.047,.169,3.08,steel);
+      for(const p of [-1.49,1.49])b(x,.48,p,.053,.925,.113,accent);
+    }
+    if(roof){
+      b(mid,1.018,0,width,.074,3.17,light);
+      b(mid,1.064,0,width,.033,.724,edge);
+      for(let i=0;i<n;i++)b(left+pitch*i,1.065,0,.024,.019,2.83,rail);
+      if(width>2){
+        for(const sign of [-1,1]){
+          b(mid,1.168,sign*.818,width*.78,.051,.059,rail);
+          for(const dx of [-.39,.39])b(mid+dx*width,1.11,sign*.818,.061,.138,.061,rail);
+        }
+      }
+    }
+  }
+  function drawStage(m,s){
+    const {x,id,width:w}=s;
+    const b=(a,y,z,l,h,d,c=steel)=>m.box([x+a,y,z],[l,h,d],c);
+    const cyl=(a,y,z,r,d,c=steel)=>m.ring([x+a,y,z],[[-d/2,0],[-d/2,r],[d/2,r],[d/2,0]],c,32,.4);
+    const upright=(a,y,z,profile,c)=>m.loft(profile.map(([dy,r])=>Array.from({length:24},(_,i)=>[x+a+r*Math.cos(i*tau/24),y+dy,z+r*Math.sin(i*tau/24)])),c,.4);
+    const stand=(h,d=1.52)=>{
+      for(const dx of [-1,1])for(const dz of [-1,1]){
+        b(dx*(w/2-.096),h/2,dz*(d/2-.06),.067,h,.067,rail);
+        b(dx*(w/2-.096),.035,dz*(d/2-.06),.126,.07,.126,dark);
+      }
+      b(0,h,0,w-.02,.08,d,edge);
+      for(const z of [-1,1])b(0,.21,z*(d/2-.06),w-.095,.043,.048,rail);
+    };
+    const panel=(a,y,z)=>{
+      b(a,y,z,.235,.31,.08,light);
+      b(a,y+.044,z+.045,.177,.124,.018,dark);
+      for(const i of [-1,0,1])cyl(a+i*.055,y-.077,z+.05,.018,.022,i===1?tube:rail);
+    };
+    const packageAt=(a,y,z,l=.39,depth=.29)=>{
+      b(a,y,z,l,.106,depth,wrap);
+      b(a,y+.004,z,l*.46,.115,depth+.008,light);
+      b(a,y+.065,z,l*.29,.018,depth*.46,slate);
+    };
+    const conveyor=()=>{
+      stand(.63,1.02);
+      b(0,.714,0,w,.07,.874,dark);
+      for(let i=-w/2+.075;i<w/2;i+=.13)cyl(i,.741,0,.05,.88,steel);
+      for(const z of [-.46,.46])b(0,.773,z,w,.067,.046,rail);
+    };
+    if(id==="cernido"){
+      stand(.73);
+      upright(0,.75,0,[[0,.10],[.35,.10],[.67,.417],[1.67,.417],[1.8,.16],[1.81,0]],steel);
+      for(const y of [1.49,1.75,2.36])upright(0,y,0,[[0,.433],[.047,.433]],rail);
+      b(0,2.685,0,.193,.28,.19,rail);b(.20,2.79,0,.54,.115,.13,edge);
+      b(.26,1.03,0,.52,.16,.16,steel);panel(0,1,.77);
+    }else if(id==="mezclado"||id==="amasado"){
+      stand(.83);
+      b(0,1.13,0,w-.075,.53,1.34,steel);
+      b(0,1.40,0,w-.158,.04,1.21,flour);
+      for(const a of [-1,1]){
+        b(a*(w/2-.054),1.46,0,.042,.23,1.39,edge);
+        cyl(a*.218,1.4,0,.045,1.45,rail);
+        for(let z=-.5;z<=.51;z+=.24)b(a*.218,1.43,z,.22,.14,.056,rail);
+      }
+      cyl(0,1.12,.774,.16,.24,rail);
+      if(id==="mezclado"){
+        for(const a of [-.22,.22]) upright(a,1.67,0,[[0,.067],[.26,.067],[.47,.21],[.77,.21],[.79,0]],steel);
+        b(0,1.66,0,.76,.09,.24,rail);
+        for(const z of [-.5,.5])b(0,1.71,z,.084,.72,.072,edge);
+      }
+    }else if(id==="prensa"){
+      stand(.8);
+      b(0,1.14,0,w-.04,.53,.78,rail);
+      upright(-.14,1.35,0,[[0,.13],[.22,.13],[.48,.332],[.57,.332],[.57,.28]],light);
+      for(let i=-.42;i<.49;i+=.145)b(i,1.145,0,.074,.621,.91,steel);
+      panel(.09,1.09,.541);
+    }else if(id==="extrusion"||id==="extendido"){
+      stand(.37,2.52);
+      for(const z of [-1.19,1.19]){
+        b(0,1.05,z,w-.047,1.36,.14,steel);panel(0,1.26,z+.085);
+      }
+      if(id==="extrusion"){
+        b(0,1.628,0,w-.03,.38,2.42,edge);
+        b(0,1.399,0,w-.088,.095,2.26,dark);
+        for(let i=-1.05;i<1.07;i+=.052)b(.165,1.014,i,.035,.72,.021,gold);
+      } else {
+        for(const a of [-.28,.28])cyl(a,1.585,0,.137,2.31,edge);
+        for(const y of [.56,.92])cyl(.07,y,0,.092,2.26,rail);
+        for(const a of [-.33,-.14,.06,.26,.45])curtain(m,x+a,1.24,0,2.17,.61,14);
+        b(0,.435,0,w-.089,.062,2.22,flour);
+      }
+    }else if(id==="acumulado"||id==="peinado"||id==="sierra"){
+      stand(.39,2.61);
+      for(const z of [-1.237,1.237]){
+        b(0,1.28,z,w,.091,.08,rail);
+        for(const a of [-1,1])b(a*(w/2-.103),.859,z,.06,.915,.062,edge);
+      }
+      if(id==="acumulado"){
+        for(let a=-.597;a<.69;a+=.11)curtain(m,x+a,1.328,0,2.43,.699,15);
+        for(const z of [-1.295,1.295])b(0,1.46,z,w,.058,.045,edge);
+      }else if(id==="peinado"){
+        for(let a=-.24;a<.34;a+=.18)curtain(m,x+a,1.21,0,2.30,.62,17);
+        b(0,1.49,0,.123,.106,2.53,rail);
+        for(let i=-1;i<=1;i+=.095)b(0,1.221,i,.031,.48,.038,edge);
+      }else{
+        b(0,.687,0,w,.12,2.36,rail);
+        for(const z of [-.95,-.46,0,.46,.95]){cyl(-.122,1.03,z,.24,.043,steel);cyl(-.122,1.03,z,.065,.09,dark);}
+        cyl(-.122,1.03,0,.039,2.62,rail);
+        b(.24,.81,0,.331,.105,2.09,gold);
+        b(-.127,1.32,0,.465,.105,2.322,edge);
+      }
+    }else if(id==="paleta"){
+      for(const a of [-.468,0,.468])b(a,.068,0,.16,.136,1.269,"#a38360");
+      for(let i=-.52;i<.64;i+=.205)b(0,.163,i,1.287,.062,.175,"#c9aa7a");
+      for(let j=0;j<5;j++)for(const a of [-.307,.307])for(const z of [-.407,0,.407]){
+        b(a,.31+j*.237,z,.597,.223,.389,wrap);
+        b(a,.309+j*.237,z,.11,.226,.394,light);
+      }
+    }else{
+      conveyor();
+      if(["metal","presion","revision","fardo","envasado"].includes(id)){
+        const enc=id==="fardo"||id==="envasado";
+        const h=enc?1.73:1.39, l=enc?w*.67:id==="metal"?.435:.21;
+        for(const z of [-.522,.522])b(0,(h+.69)/2,z,l,h-.69,.135,steel);
+        b(0,h,0,l,.173,1.172,steel);
+        for(const z of [-.434,.434])b(0,h-.24,z,l*.8,.356,.043,rail);
+        if(id==="presion")b(0,1.153,0,.51,.08,.812,edge);
+        if(enc){
+          cyl(-.191,h+.302,0,.232,1.01,wrap);
+          cyl(-.191,h+.302,0,.072,1.14,rail);
+          b(.066,h+.148,0,.026,.317,1,light);
+          for(const a of [-1,1])cyl(a*.362,1.164,0,.082,.8,edge);
+        }
+        panel(0,h-.077,.636);
+      }else{
+        b(0,.81,0,w*.75,.05,.823,rail);b(0,1.05,-.41,.07,.62,.053,rail);
+        panel(0,1.358,-.386);
+      }
+      if(["fardo","revision"].includes(id))for(const z of [-.185,.185])for(const y of [.851,.975])packageAt(.08,y,z,.55,.335);
+      else packageAt(.106,.889,0);
+      if(id==="envasado")b(-.545,.871,0,.268,.14,.59,gold);
+    }
+  }
+  function curtain(m,x,y,z,width,length,count) {
+    m.box([x,y,z],[.034,.035,width+.079],rail);
+    for(let j=0;j<count;j++){
+      const p=z+width*((j+.5)/count-.5);
+      m.box([x,y-length/2-.015,p],[.027,length,width*.62/count],j%3?straw:gold);
+    }
+  }
+
+  // En el secador, el corte y la vista por piso comparten la misma sección vertical.
+  const level=window.plantaCableado.level;
+  const outlet=window.conjuntoSecador.outlet;
+  function battery(m,x,y,side,w,cold,detail){
+    const color=cold?"#61859b":tube;
+    const b=(a,h,z,l,t,d,c)=>m.box([x+a,y+h,z*side],[l,t,d],c);
+    // Aletas verticales y tubos sobre el plano horizontal. Los huecos dejan pasar el aire.
+    for(const z of [.10,1.18])b(0,0,z,w,.058,.023,rail);
+    for(const d of [-1,1])b(d*(w/2-.015),0,.64,.024,.062,1.094,edge);
+    for(let j=0;j<7;j++){
+      const z=.172+j*.155;
+      b(0,0,z,w,.023,.022,color);
+      if(j<6)b((j%2?-1:1)*(w/2-.043),0,z+.0775,.026,.022,.174,color);
+    }
+    if(detail){
+      for(const z of [.172,1.102]){
+        b(-w/2-.012,0,z,.079,.034,.034,color);
+        b(-w/2-.056,-.023,z,.021,.087,.024,rail);
+      }
+    }
+    const n=detail?Math.max(8,Math.round(w/.043)):6;
+    for(let i=0;i<n;i++)b((i+.5)*w/n-w/2,0,.64,.009,.058,1.047,light);
+  }
+  function thermalBay(m,f,g,w,side,opts){
+    const {area,base}=g;
+    const cold=area==="en",humid=area==="hu";
+    const detail=opts.frame==="air"||opts.frame==="piso";
+    const b=(a,h,z,l,t,d,c)=>m.box([f.x+a,base+h,z*side],[l,t,d],c);
+    const portX=outlet.x*chamberScale,portZ=window.conjuntoSecador.fanDepth(outlet.depth,area==="pre")*chamberScale;
+    const mouth=level.axis+outlet.y*chamberScale;
+    const roof=mouth-.023;
+    const width=w-.009,hole=.107,depth=area==="pre"?.151:.215,lo=portZ-depth/2,hi=portZ+depth/2;
+    // Pequeña transición hueca y plénum con hueco coincidente con la boca, sin losa sobre el paso.
+    const xa=portX-hole/2,xb=portX+hole/2;
+    const sheet=(start,end,z1,z2)=>b((start+end)/2,roof,(z1+z2)/2,end-start,.009,z2-z1,steel);
+    if(!opts.open){
+      sheet(-width/2,xa,.084,1.199);
+    sheet(xb,width/2,.084,1.199);
+    sheet(xa,xb,.084,lo);
+      sheet(xa,xb,hi,1.199);
+    }
+    for(const z of [lo,hi])b(portX,mouth-.012,z,hole+.012,.03,.01,rail);
+    for(const sign of [-1,1])b(portX+sign*hole/2,mouth-.012,portZ,.008,.03,depth,rail);
+    for(const z of [.087,1.197])b(0,(roof+.511)/2,z,width,roof-.51,.012,edge);
+    // A cada lado queda libre un canal exterior. La pantalla obliga a pasar bajo las cañas.
+    const deflect=()=>{
+      b(0,.27,1.199,w-.005,.375,.014,"#a6b7bc");
+      b(0,.356,.092,w-.005,.209,.015,edge);
+      if(detail){
+        for(let i=0;i<4;i++){
+          const u=i/4,v=(i+1)/4;
+          const p=(pos,t)=>[f.x+pos,base+.045+.112*(1-Math.cos(t*Math.PI/2)),side*(1.296+.128*Math.sin(t*Math.PI/2))];
+          m.face([p(-width/2,u),p(width/2,u),p(width/2,v),p(-width/2,v)],rail);
+        }
+      }
+    };
+    if(!opts.open)m.mark("retorno",deflect);
+    if(humid){
+      for(const z of [.35,.73,1.05]){
+        b(0,level.heat,z,width,.031,.04,rail);
+        for(let j=-1;j<=1;j++)b(j*width*.34,level.heat-.024,z,.037,.035,.031,edge);
+      }
+    }else m.mark("serpentin",()=>m.identify("serpentin",()=>battery(m,f.x,base+level.heat,side,width,cold,detail)));
+    if(opts.pasta)m.mark("canas",()=>m.identify("pasta",()=>{
+      const count=Math.max(2,Math.round(w/(detail?.118:.181)));
+      for(let i=0;i<count;i++){
+        const ax=f.x+w*((i+.5)/count-.5);
+        curtain(m,ax,base+level.rod,side*.643,.96,level.pasta,detail?18:8);
+      }
+    }));
+  }
+  function chamber(m,g,opts){
+    const {left,right,base:y,area,fans}=g;
+    const x=(left+right)/2,w=right-left,id=groupStep(g),dry=id==="sec";
+    const isWhole=opts.frame==="general",cut=opts.frame==="air";
+    const full=cut||opts.frame==="piso"||opts.frame===id&&!dry;
+    const b=(a,h,z,l,t,d,c=steel)=>m.box([a,y+h,z],[l,t,d],c);
+    const columns=cut?1:dry?3:area==="pre"?4:Math.max(2,Math.ceil(w/1.5));
+    const step=w/columns,pitch=fans.length>1?fans[1].x-fans[0].x:w;
+    m.identify(id,()=>{
+      b(x,0,0,w,.069,3.03,steel);
+      if(opts.panels)enclosure(m,g);
+      b(x,level.axis-.123,0,w,.033,.211,dark);
+      for(const side of [-1,1]){
+        const z=side*1.505;
+        b(x,.035,z,w,.102,.074,rail);
+        b(x,.992,z,w,.066,.079,edge);
+        for(let i=0;i<=columns;i++) {
+          const a=left+i*step;
+          b(a,.508,z,.042,1.01,.049,edge);
+          if(y>.2&&y<.5){
+            b(a,-.199,z,.085,.36,.096,rail);
+            b(a,-.339,z,.152,.042,.14,dark);
+          }
+          if(side===1&&(!full||i===0||i===columns))b(a,.974,0,.038,.032,2.97,edge);
+        }
+        m.mark("canas",()=>{
+          for(const t of [.128,1.158])b(x,level.rod-.032,t*side,w,.03,.037,rail);
+        });
+        for(const f of fans)thermalBay(m,f,g,pitch,side,opts);
+      }
+      if(!cut&&id==="sec"&&area==="1"&&opts.frame!=="piso"){
+        for(const end of [left,right]){
+          const xx=end+(end===left?-.076:.076);
+          for(const z of [-1.16,1.16]){
+            b(xx,1.5,z,.061,2.991,.068,rail);
+            for(let j=0;j<12;j++)b(xx,.175+.239*j,z,.202,.042,.054,edge);
+          }
+        }
+      }
+    });
+    if(opts.motors){
+      for(const f of fans){
+        const highlight=f.id===opts.currentId;
+        const detail=highlight&&["ventilador","sensores"].includes(opts.layer);
+        m.mark(highlight?"ventilador":"",()=>window.conjuntoSecador.build(m,[f.x,f.y,0],chamberScale,
+          {id:f.id,compact:!detail&&!full,selected:highlight&&!detail&&!cut}));
+      }
+    }
+    if(cut)return;
+    if(opts.labels&&opts.frame==="sec")m.label([right,y+.24,-1.475],"nivel-"+area,"Piso "+area,1,slate);
+    if(opts.labels&&full){
+      if(opts.pasta)m.label([x,y+level.rod,1.04],"pasta","Cañas · izquierda",-1,slate);
+      if(opts.pasta)m.label([x,y+level.rod,-1.04],"pasta","Cañas · derecha",1,slate);
+      const f=fans.find(item=>item.id===opts.currentId)||fans[0];
+      m.label([f.x,f.y+.17,0],f.id,f.id,0,"#705329");
+    }
+    if(opts.travel&&!isWhole&&opts.frame!=="sec") {
+      for(const side of [-1,1]){
+        const a=[left+.13,y+level.rod,side*.67],b=[right-.13,y+level.rod,side*.67];
+        opts.arrow(m,area==="2"?[b,a]:[a,b],"#997137",[5,4]);
+      }
+    }
+  }
+  function thermal(m,opts){
+    const {fan:f,group:g}=byId.get(opts.currentId);
+    const half=(g.fans[1]?.x-g.fans[0].x||g.right-g.left)/2;
+    const section={...g,left:-half,right:half,base:0,fans:[{...f,x:0,y:level.axis,z:0}]};
+    chamber(m,section,opts);
+    const hot=!["hu","en"].includes(g.area),humid=g.area==="hu";
+    const out=hot?"#ad5527":"#31638a",back="#456d86",xp=outlet.x*chamberScale;
+    const arrow=(path,c,dash=[])=>{
+      const a=path.at(-2),b=path.at(-1),dy=b[1]-a[1],dz=b[2]-a[2];
+      const size=Math.min(.047,Math.hypot(dy,dz)*.52),q=size/(Math.hypot(dy,dz)||1);
+      const wing=s=>[b[0],b[1]-dy*q+s*.49*dz*q,b[2]-dz*q-s*.49*dy*q];
+      m.path(path,c,2.34,dash,6);
+      m.path([wing(-1),b,wing(1)],c,2.34);
+    };
+    if(opts.labels)m.label([0,.908,0],f.id,"Motor central",0,slate);
+    for(const s of [1,-1]){
+      const p=(h,z)=>[xp,h,s*z],hole=window.conjuntoSecador.fanDepth(outlet.depth,g.area==="pre")*chamberScale;
+      const key=humid?"hu":"serpentin";
+      if(opts.labels) {
+        m.label(p(level.heat,.82),key,humid?"Humidificación":hot?"Batería de agua caliente":"Batería fría",-s*.22,slate);
+        if(opts.pasta)m.label(p(.19,.98),"pasta",s===1?"Cañas · izquierda":"Cañas · derecha",-s*.60,slate);
+      }
+      if(opts.travel){
+        m.mark("impulsion",()=>{
+          arrow([p(level.axis+outlet.y*chamberScale,hole),p(.526,hole)],out);
+          for(const z of [.395,.85]){
+            arrow([p(.532,hole),p(.532,z),p(.422,z)],out);
+            if(opts.pasta)arrow([p(.392,z),p(.135,z)],out);
+          }
+        });
+        m.mark("retorno",()=>{
+          arrow([p(opts.pasta?.129:.421,.85),p(.059,.85),p(.059,1.279),p(.156,1.359),p(.648,1.359)],back,[5,4]);
+          arrow([p(.663,1.359),p(level.axis,1.359),[0,level.axis,.372*s]],back,[5,4]);
+        });
+      }
+    }
+  }
+  function draw(m,opts){
+    const {frame,area,labels,travel,arrow}=opts;
+    if(frame==="air"){thermal(m,opts);return;}
+    const visible=steps.filter(s=>shown(frame,s.id));
+    for(const s of visible){
+      if(["sec","pre","hu","en"].includes(s.id))continue;
+      m.identify(s.id,()=>drawStage(m,s));
+      if(labels&&frame!=="general"&&visible.length>1) {
+        const height={cernido:2.78,mezclado:2.42,amasado:1.57,prensa:1.84,extrusion:1.82,extendido:1.82,
+          acumulado:1.51,peinado:1.55,sierra:1.39,envasado:2.29,presion:1.49,metal:1.49,peso:1.53,fardo:2.29,revision:1.55,paleta:1.50}[s.id];
+        const name={mezclado:"Mezclado",extrusion:"Extrusión",presion:"Presión",metal:"Metal",peso:"Peso",revision:"Revisión"}[s.id]||s.name;
+        m.label([s.x,height,0],s.id,name,0,slate);
+      }
+    }
+    for(const g of viewGroups(frame,area))chamber(m,g,opts);
+    if(labels&&frame==="general"){
+      const names=["Formado","Presecado","Secador · 3 pisos","","Corte","Empaque"];
+      blocks.forEach(([id,,a,b],i)=>{
+        if(id==="clima"){
+          m.label([step("hu").x,1.53,0],"zona-hu","Humidificado",-.24,slate);
+          m.label([step("en").x,1.53,0],"zona-en","Enfriado",.24,slate);
+          return;
+        }
+        m.label([(a+b)/2,[1.81,1.38,3.49,1.39,1.5,1.81][i],0],"zona-"+id,names[i],0,slate);
+      });
+    }else if(labels&&frame==="clima"){
+      for(const id of ["hu","en"])m.label([step(id).x,1.33,0],"zona-"+id,step(id).name,0,slate);
+    }
+    if(travel&&frame==="sec"){
+      for(const side of [-1,1]){
+        const points=[];
+        for(const [i,y] of window.plantaCableado.floors.entries()){
+          const a=[-1.08,y+level.rod,side*.67],b=[4.39,y+level.rod,side*.67];
+          points.push(...(i===1?[b,a]:[a,b]));
+        }
+        arrow(m,points,"#996720",[6,4]);
+      }
+    }else if(travel&&frame==="general"){
+      const path=[[-10.69+inlet,2.45,0],[-10.69+inlet,1.25,0],[-7.62,.735,.67],[-1.23,.735,.67]];
+      for(const [i,y] of window.plantaCableado.floors.entries()) {
+        const a=[-1.08,y+level.rod,0.67],b=[4.39,y+level.rod,.67];
+        path.push(...(i===1?[b,a]:[a,b]));
+      }
+      path.push([4.573,2.795,.67],[4.573,.735,.67],[9.57+shift,.735,.67],[10.83+shift,.89,0],[17.82+shift,.89,0]);
+      arrow(m,path,"#996720",[6,4]);
+    }else if(travel&&visible.length>1&&frame!=="clima"){
+      arrow(m,[[visible[0].left,.95,.283],[visible.at(-1).right,.95,.283]],"#996720",[5,4]);
+    }
+  }
+  function home(frame,area) {
+    if(frame==="general")return {center:[3.735+(shift+inlet)/2,1.54,0],span:[30.4+shift-inlet,9.9+(shift-inlet)*.16],yaw:-.39,pitch:.41};
+    if(frame==="air")return {center:[0,.493,0],span:[3.62,1.68],yaw:-1.419,pitch:.126};
+    if(frame==="sec")return {center:[1.65,1.90,0],span:[8.35,4.82],yaw:-.505,pitch:.079};
+    if(frame==="piso")return {center:[1.65,groups[Number(area)].base+.57,0],span:[7.09,3.85],yaw:-.20,pitch:.60};
+    const s=step(frame),bounds=scope(frame);
+    const [a,b]=bounds?bounds.slice(2):[s.left,s.right];
+    const tall=b<=-5.4;
+    const climate=["pre","hu","en","clima"].includes(frame);
+    const sectionHeight=climate?4.06+.20*(b-a):tall?4.78:3.95;
+    return {center:[(a+b)/2,tall?1.42:climate?.82:1,0],span:[b-a+2.2,sectionHeight],yaw:climate?-.29:-.49,pitch:climate?.74:.39};
+  }
+  return {steps,blocks,step,scope,shown,viewGroups,groupStep,draw,home,chamberScale};
+})();

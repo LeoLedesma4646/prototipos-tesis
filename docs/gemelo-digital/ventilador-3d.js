@@ -1,6 +1,9 @@
 "use strict";
 
 const {scene,orbit,bindPan,bindFullscreen,bindInspector}=window.escena3D;
+const query=new URLSearchParams(location.search);
+const axial=query.get("ensayo")==="axial"||["14","20","26"].includes(query.get("angulo"));
+const byId=id=>document.getElementById(id);
 const canvas=document.getElementById("fan-canvas");
 const view=orbit(canvas,{
   initial:{yaw:.58,pitch:.18,zoom:1},
@@ -123,13 +126,13 @@ function fan(angle) {
 }
 
 function identify(id) {
-  const parts={
+  const parts=axial?{
     carcasa:["Carcasa del ventilador","Guía el caudal de aire y rodea el rodete.","Sodeca HPX/SEC-63-4T-1.5 IE3"],
     helice:["Hélice de seis aspas","La inclinación seleccionada cambia el punto de trabajo en el ensayo virtual.","Rodete axial Ø 630 mm"],
-    motor:["Motor eléctrico externo","Acciona el rodete. El lado de descarga de la hélice apunta al intercambiador en el corte de planta.","Motor trifásico IE3 · 1,10 kW"],
+    motor:["Motor eléctrico externo","Acciona el rodete. Esta hélice pertenece únicamente al ensayo axial anterior.","Motor trifásico IE3 · 1,10 kW"],
     pt100:["Sensor de temperatura de carcasa","Mide la temperatura superficial del motor. El montaje se verifica en campo.","Omega SA1-RTD Pt100"],
     vibracion:["Sensor de vibración","Mide vibración en un apoyo rígido cerca del rodamiento. El montaje se verifica en campo.","ifm VVB001"],
-  };
+  }:Object.fromEntries(Object.entries(window.conjuntoSecador.parts).map(([key,[name,detail]])=>[key,[name,detail,"Conjunto del secador"]]));
   if(!parts[id]||inspector.has(id)) {clearPart(parts[id]?id:"");return;}
   const [title,detail,model]=parts[id];
   selectedPart=id;
@@ -158,6 +161,7 @@ function show(angle) {
     : `Frente a 20°: ${percent.format(point.flow/nominal.flow-1)} de caudal y ${percent.format(point.power/nominal.power-1)} de potencia absorbida.${motorCheck}`;
   for(const id of ["blade-demo-link","pitch-run-link"]) {
     const link=document.getElementById(id), url=new URL(link.href);
+    if(url.pathname.endsWith("motor-ventilador.html"))continue;
     url.searchParams.set("angulo",angle);
     link.href=url.href;
   }
@@ -177,6 +181,16 @@ function applyLayer() {
   document.getElementById("fan-isolate-control").hidden=!layer.value;
   view.highlight(layer.value,isolate.checked);
 }
+if(axial) {
+document.querySelectorAll("[data-twin]").forEach(el=>el.hidden=true);
+document.querySelectorAll("[data-axial]").forEach(el=>el.hidden=false);
+byId("fan-mode").textContent="Ensayo virtual anterior · Referencia independiente";
+byId("fan-title").textContent="Ventilador axial 3D";
+byId("fan-summary").textContent="Sodeca HPX/SEC-63-4T-1.5 IE3 · Ø 630 mm · 6 aspas · 1 455 rpm. Estas curvas solo corresponden al ejemplo axial.";
+byId("fan-heading").textContent="Ventilador axial y motor externo";
+byId("swap-model").textContent="Volver al motor doble del secador";
+byId("swap-model").href="ventilador.html";
+layer.replaceChildren(...[["Todo",""],["Elementos seleccionados","seleccion"],["Hélice","helice"],["Motor","motor"],["Carcasa","carcasa"],["Sensores","sensores"]].map(([title,id])=>new Option(title,id)));
 layer.addEventListener("change",()=>{
   if(layer.value==="seleccion") {applyLayer();return;}
   clearPart();
@@ -191,3 +205,97 @@ applyLayer();
 const requested=document.querySelector(`input[name="pitch"][value="${Number(new URLSearchParams(location.search).get("angulo"))}"]`);
 if(requested)requested.checked=true;
 show(Number(document.querySelector('input[name="pitch"]:checked').value));
+
+} else {
+  const {build,parts,airflow}=window.conjuntoSecador;
+  const explode=byId("explode"),cutaway=byId("cutaway");
+  const list=byId("parts-list");
+  const note=byId("part-note"),originalNote=note.textContent;
+  const placement=query.get("equipo");
+  const hum=/^[1-9]$/.test(query.get("hum"))?query.get("hum"):"5";
+  const pre=/^PS-(0[1-9]|1[012])$/.test(placement);
+  byId(pre?"variant-pre":"variant-sec").setAttribute("aria-current","page");
+  byId("variant-pre").href+="&hum="+hum;
+  byId("variant-sec").href+="?hum="+hum;
+  byId("section-link").href+="&hum="+hum+"&equipo="+(pre?placement:/^SE-[012][1-6]$/.test(placement)?placement:"SE-21");
+  if(pre){
+    byId("fan-mode").textContent="GEA PAVAN · Presecado";
+    byId("fan-summary").textContent="Volutas más angostas, travesaños y bastidor común según la segunda foto. El ancho es una aproximación visual.";
+    byId("dryer-link").textContent="Ubicar en presecado";
+    layer.querySelector('[value="sensores"]').remove();
+  }
+  const valid=pre||/^SE-[012][1-6]$/.test(placement);
+  byId("line-link").href="planta.html?hum="+hum;
+  byId("dryer-link").href=byId("line-link").href+(pre?"&vista=pre":"&vista=sec");
+  if(valid) {
+    byId("fan-heading").textContent="Conjunto "+placement+" · Posición ilustrativa";
+    byId("dryer-link").href+="&equipo="+placement;
+    byId("line-link").href+="&equipo="+placement;
+  }
+  const buttons=["izquierdo","motor","derecho","caja","eje","soporte","sensores"];
+  if(pre)buttons.pop();
+  for(const key of buttons) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=parts[key]?.[0]||"Sensores Banner";
+    button.dataset.part=key;
+    button.addEventListener("click",()=>{
+      const unselect=isolate.checked&&layer.value===key;
+      layer.value=unselect?"":key;
+      isolate.checked=!unselect;
+      update(true);
+    });
+    list.append(button);
+  }
+  function update(reframe) {
+    const key=layer.value, alone=isolate.checked&&key&&key!=="seleccion";
+    if(key!=="seleccion")clearPart();
+    byId("show-flow").disabled=!!key||cutaway.checked;
+    byId("flow-key").hidden=byId("show-flow").disabled||!byId("show-flow").checked;
+    if(!key)isolate.checked=false;
+    applyLayer();
+    const gap=explode.checked?.67:0;
+    const m=scene();
+    build(m,[0,0,0],1,{gap,pre,points:key==="sensores",cutaway:cutaway.checked});
+    if(!key||key==="seleccion"){
+
+
+      if(!key) {
+        if(byId("show-flow").checked&&!cutaway.checked)airflow(m,[0,0,0],1,gap,pre);
+        m.label([0,.81,(pre?1.24:1.46)+gap],"izquierdo","Izquierdo",-.45);
+        m.label([0,.81,-(pre?1.24:1.46)-gap],"derecho","Derecho",.45);
+        m.label([0,.76,0],"motor","Motor",0,"#444e53");
+      }
+    }
+    view.show(m);
+    const positions={
+      izquierdo:[0,0,1.36+gap,2.38,-.57],derecho:[0,0,-1.36-gap,2.38,-2.55],
+      motor:[0,0,0,2,-1.04],caja:[0,.58,.04,1.13,-.55],
+      soporte:[0,-.36,0,pre?4.51:1.94,-.9],eje:[0,0,0,2.38,-1.2],sensores:[.2,.62,0,1.65,-1.37],
+    };
+    if(reframe){
+      const [x,y,z,size,yaw]=alone?positions[key]:[.08,-.36,0,5.97+gap*2,-.95];
+      view.home({center:[x,y,z],span:[size,alone?size*1.04:4.19+gap*.6],yaw,pitch:alone?.29:.35});
+    }
+    note.textContent=parts[key]?.[1]||(key==="sensores"?"Dos QM30VT3-KQP en el piloto. Cada sensor mide tres ejes y utiliza un puerto IO-Link. I y D indican el apoyo izquierdo y el derecho.":originalNote);
+    for(const button of list.children)button.setAttribute("aria-pressed",String(!!alone&&button.dataset.part===key));
+  }
+  layer.addEventListener("change",()=>update(true));
+  isolate.addEventListener("change",()=>update(true));
+  explode.addEventListener("change",()=>update(true));
+  byId("show-flow").addEventListener("change",()=>update(false));
+  cutaway.addEventListener("change",()=>update(false));
+  function volume() {
+    const values=[byId("bore-mm"),byId("stack-mm")];
+    const [d,l]=values.map(v=>v.valueAsNumber);
+    const product=d*d*l;
+    const result=byId("volume");
+    const number=n=>new Intl.NumberFormat("es-PE",{maximumSignificantDigits:8}).format(n);
+    if(values.some(v=>v.validity.badInput||v.valueAsNumber<=0))result.value="Usa dos medidas positivas en milímetros.";
+    else if(values.some(v=>!v.value))result.value="Faltan D y L del fabricante.";
+    else if(!Number.isFinite(product)||product===0)result.value="Revisa las medidas ingresadas.";
+    else result.value="D²L = "+number(product/1000)+" cm³ = "+number(product/1e9)+" m³";
+  }
+  for(const key of ["bore-mm","stack-mm"])byId(key).addEventListener("input",volume);
+  update(true);
+}

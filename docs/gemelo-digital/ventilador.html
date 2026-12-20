@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10343a">
+  <meta name="theme-color" content="#ffffff">
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=ficha-y-gestos">
-  <script defer src="escena-3d.js?v=ficha-y-gestos"></script>
-  <script defer src="ventilador-3d.js?v=ficha-y-gestos"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-4">
+  <script defer src="escena-3d.js?v=pavan-4"></script>
+  <script defer src="conjunto-3d.js?v=pavan-4"></script>
+  <script defer src="ventilador-3d.js?v=pavan-4"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -18,23 +19,28 @@
       <nav class="view-nav" aria-label="Vistas del gemelo digital">
         <a href="./" id="blade-demo-link">Demostración</a>
         <a href="ventilador.html" aria-current="page">Ventilador 3D</a>
-        <a href="planta.html">Línea 3D</a>
+        <a id="line-link" href="planta.html">Línea 3D</a>
       </nav>
     </div>
   </header>
   <main class="shell">
-    <section class="intro">
+    <section class="intro model-intro">
       <div>
-        <p class="mode">Ensayo virtual · Equipo homólogo</p>
-        <h1>Ventilador axial 3D</h1>
-        <p class="muted">Sodeca HPX/SEC-63-4T-1.5 IE3 · Ø 630 mm · 6 aspas · 1 455 rpm nominales</p>
+        <p class="mode" id="fan-mode">GEA PAVAN · Secador de tres pisos</p>
+        <h1 id="fan-title">Motor con dos ventiladores</h1>
+        <p class="muted" id="fan-summary">Un motor central mueve dos rodetes cilíndricos, uno hacia cada lado de la cámara.</p>
       </div>
+      <nav data-twin class="twin-nav" aria-label="Elegir tipo de ventilador">
+        <a id="variant-pre" href="ventilador.html?equipo=PS-01">Presecado</a>
+        <a id="variant-sec" href="ventilador.html">Secado</a>
+      </nav>
+      <a class="button secondary" id="swap-model" href="ventilador.html?ensayo=axial">Ver ensayo axial anterior</a>
     </section>
     <div class="fan-layout">
       <section class="panel viewer-panel" aria-labelledby="fan-heading">
         <div class="viewer-top">
           <div>
-            <h2 id="fan-heading">Ventilador y motor</h2>
+            <h2 id="fan-heading">Conjunto del secador</h2>
             <p class="muted mouse-guide">Arrastra para girar. Panea con Mayús, Ctrl o el botón central al arrastrar. Usa la rueda para acercar o alejar.</p>
             <p class="muted touch-guide">Desplaza con un dedo. Gira con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
           </div>
@@ -53,13 +59,20 @@
             <select id="fan-layer" aria-label="Resaltar pieza del ventilador">
               <option value="">Todo</option>
               <option value="seleccion">Elementos seleccionados</option>
-              <option value="helice">Hélice</option>
+              <option value="izquierdo">Ventilador izquierdo</option>
+              <option value="derecho">Ventilador derecho</option>
+              <option value="caja">Caja de bornes</option>
+              <option value="eje">Eje</option>
+              <option value="soporte">Bancada</option>
               <option value="motor">Motor</option>
-              <option value="carcasa">Carcasa</option>
-              <option value="sensores">Sensores</option>
+
+              <option value="sensores">Sensores Banner</option>
             </select>
           </label>
           <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
+          <label class="wiring-toggle" data-twin><input type="checkbox" id="show-flow" checked>Flujo de aire</label>
+          <label class="wiring-toggle" data-twin><input type="checkbox" id="explode">Separar piezas</label>
+          <label class="wiring-toggle" data-twin><input type="checkbox" id="cutaway">Ver álabes</label>
           <div class="selection-tools" data-selection-settings hidden>
             <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
             <span data-selection-count role="status">0 seleccionados</span>
@@ -68,7 +81,7 @@
         </div>
         <div class="scene-stage">
           <canvas id="fan-canvas" class="model-canvas fan-canvas" tabindex="0" aria-label="Modelo 3D del ventilador. Haz clic en una pieza para identificarla.">
-            El ventilador tiene seis aspas, carcasa tubular y motor externo superior.
+            Motor central aleteado, caja de bornes superior y dos rodetes de tambor.
           </canvas>
           <aside class="scene-inspector" aria-label="Ficha del elemento seleccionado" hidden>
             <button type="button" class="button secondary inspector-dismiss" aria-label="Quitar selección">×</button>
@@ -79,13 +92,26 @@
             </div>
           </aside>
         </div>
-        <div class="view-legend">
+        <div class="view-legend" data-twin id="flow-key">
+          <span><i class="swatch air"></i>Entrada axial</span>
+          <span><i class="swatch hot-air"></i>Descarga hacia abajo</span>
+          <span>Proporciones aproximadas según fotografía</span>
+        </div>
+        <div class="view-legend" data-axial hidden>
           <span><i class="swatch blades"></i>Hélice</span>
           <span><i class="swatch housing"></i>Carcasa</span>
           <span><i class="swatch motor"></i>Motor externo</span>
         </div>
       </section>
-      <section class="panel trial-panel" aria-labelledby="trial-heading">
+      <section class="panel trial-panel twin-side" data-twin>
+        <h2>Explorar el conjunto</h2>
+        <p class="muted">Elige una pieza para verla sola. Pulsa de nuevo para volver al conjunto.</p>
+        <div id="parts-list"></div>
+        <p id="part-note" class="trial-note" role="status">Cada turbina aspira por la boca circular y descarga hacia abajo por la salida tangencial. La orientación hacia la batería es una hipótesis de montaje.</p>
+        <a id="section-link" class="button secondary" href="planta.html?vista=air">Ver corte térmico</a>
+        <a id="dryer-link" class="button secondary" href="planta.html?vista=sec">Ubicar en el secador</a>
+      </section>
+      <section class="panel trial-panel" data-axial hidden aria-labelledby="trial-heading">
         <h2 id="trial-heading">Ángulo de las aspas</h2>
         <p class="muted">Cambia el paso y compara el punto de trabajo con la misma resistencia al aire.</p>
         <fieldset class="segmented">
@@ -103,8 +129,38 @@
         <p class="muted"><a id="pitch-run-link" href="./">Ver este ángulo en la demostración de vibración</a></p>
       </section>
     </div>
-    <section class="panel evidence-panel">
-      <h2>Base del ensayo</h2>
+    <section class="panel evidence-panel motor-data" data-twin>
+      <div>
+        <h2>Identificación del motor</h2>
+        <p>La foto permite reconocer las aletas, la caja de bornes y los dos rodetes. La placa no se lee. Para identificar el modelo faltan el fabricante y la referencia de placa o el código de repuesto de GEA.</p>
+        <p>Las medidas exteriores de los tambores no permiten deducir el volumen prismático del motor. Si Mantenimiento usa la definición de diseño D²L, se necesitan las dos cotas internas del plano del motor.</p>
+        <div class="source-links">
+          <a href="https://www.ebmpapst.com/us/en/products/centrifugal-fans/p/RG1602814NTDH.html" target="_blank" rel="noopener">Flujo centrífugo · ejemplo de principio</a>
+          <a href="https://ntrs.nasa.gov/api/citations/20230010737/downloads/TM-20230010737.pdf#page=7" target="_blank" rel="noopener">Método D²L · NASA</a>
+          <a href="https://www.nerimotori.com/img_ins/files/Neri_brochure_soluzioni_speciali_rev3_IT-EN.pdf#page=23" target="_blank" rel="noopener">Motores para secaderos · referencia de Neri</a>
+        </div>
+      </div>
+      <div>
+        <h2>Volumen prismático D²L</h2>
+        <div class="internal-dims">
+          <label>Diámetro interior del estator D (mm)<input id="bore-mm" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Longitud del núcleo L (mm)<input id="stack-mm" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <output id="volume" for="bore-mm stack-mm" class="trial-note">Faltan D y L del fabricante.</output>
+      </div>
+    </section>
+    <section class="panel evidence-panel" data-twin>
+      <h2>Referencia visual de otra secadora Pavan</h2>
+      <p>José Jorge Silva Santos Júnior (UFBA, 2014) fotografió ventiladores centrífugos de una Pavan ML de 2 000 kg/h. MV1 y MV2 identifican tipos del estudio. No se ha confirmado que sean los equipos instalados aquí.</p>
+      <div class="source-links">
+        <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=88" target="_blank" rel="noopener">Fotos de ventiladores · fig. 23</a>
+        <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=89" target="_blank" rel="noopener">Radiadores · fig. 24</a>
+        <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=111" target="_blank" rel="noopener">Secadora de tres pisos · fig. 37</a>
+        <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=152" target="_blank" rel="noopener">Motores y conteo · tablas 41 y 42</a>
+      </div>
+    </section>
+    <section class="panel evidence-panel" data-axial hidden>
+      <h2>Ensayo independiente del conjunto de secado</h2>
       <p>Los puntos se interpolan de las curvas de Sodeca para hélices de 630 mm, seis aspas y cuatro polos. El punto de trabajo cruza la curva del ventilador y una resistencia ilustrativa de 100 Pa a 12 000 m³/h. El ángulo de 20° corresponde a la configuración nominal del homólogo.</p>
       <p>Tutar y Cam (2025) evaluaron cómo el ángulo modifica el rendimiento de un ventilador axial. Las cifras de esta vista proceden del catálogo y de la resistencia virtual. Para estimar degradación y vida restante en la Pavan se requieren mediciones del piloto.</p>
       <div class="source-links">

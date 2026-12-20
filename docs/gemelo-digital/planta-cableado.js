@@ -1,32 +1,47 @@
 "use strict";
 
 globalThis.plantaCableado=(() => {
-  const floors=Array.from({length:5},(_,index)=>.63+index*.68);
+  // Escenario visual de 80 ventiladores. El reparto y los códigos NO son un inventario de campo.
+  const level={axis:.773,scale:.17,heat:.477,rod:.375,pasta:.245};
+  const floors=[.36,1.39,2.42];
+  const query=new URLSearchParams(globalThis.location?.search||"");
+  // Configuración de la maqueta acordada el 19/12. Cada posición es un motor con dos turbinas.
+  const pre=12,perFloor=6;
+  const pending=40-pre-floors.length*perFloor;
+  const requested=Number(query.get("hum"));
+  const humid=Number.isInteger(requested)&&requested>0&&requested<pending?requested:pending/2;
+  const cool=pending-humid;
+  const positions={pre,perFloor,humid,cool,pending};
+  const width=count=>.57+count*.49;
+  const huEnd=4.65+width(humid),enStart=huEnd+.10,enEnd=enStart+width(cool);
+  function group(area,key,left,right,base,count,first=1){
+    const prefix=key.startsWith("S")?"SE":key;
+    const step=(right-left-.25)/count;
+    return {area,key,left,right,base,trayY:base+.92,cabinetX:(left+right)/2,
+      fans:Array.from({length:count},(_,i)=>({id:prefix+"-"+String(first+i).padStart(2,"0"),
+        x:left+.125+step*(i+.5),y:base+level.axis,z:0}))};
+  }
   const groups=[
-    {
-      area:"pre",trayY:1.82,cabinetX:-2.73,
-      fans:Array.from({length:10},(_,i)=>({id:`PS-${String(i+1).padStart(2,"0")}`,x:-4.02+i*.287,y:1.49,z:.78})),
-    },
-    ...floors.map((y,floor)=>({
-      area:String(floor+1),trayY:y+.5,cabinetX:1.18,
-      fans:Array.from({length:8},(_,i)=>({id:`SE-${String(1+floor*8+i).padStart(2,"0")}`,x:-.78+i*.561,y:y+.28,z:.80})),
-    })),
+    group("pre","PS",-7.55,-1.35,.36,pre),
+    ...floors.map((base,i)=>group(String(i+1),"S"+(i+1),-1.15,4.45,base,perFloor,i*10+1)),
+    group("hu","HU",4.65,huEnd,.36,humid),
+    group("en","EN",enStart,enEnd,.36,cool),
   ];
   const byId=new Map(groups.flatMap(group=>group.fans.map(fan=>[fan.id,{fan,group}])));
-  const trunkZ=.98;
-  const core=[-1.12,.58,1.33];
-  const dryerRiser=3.48;
+  const trunkZ=1.71;
+  const core=[-1.24,.56,2.05];
+  const dryerRiser=4.49;
   const preRiser=-1.08;
   const reserve=1.10;
   const serviceLength=.75;
   const standardIO=[2,5,10,15,20];
   const cabinet=group=>[group.cabinetX,group.trayY,trunkZ];
   function trunk(group) {
-    const riser=group.area==="pre"?preRiser:dryerRiser;
+    const riser=group.area==="pre"?preRiser:group.left>4?group.left:dryerRiser;
     return [cabinet(group),[riser,group.trayY,trunkZ],[riser,core[1],trunkZ],[core[0],core[1],trunkZ],core];
   }
   function branch(fan,group) {
-    const point=[fan.x,fan.y+.08,fan.z+.12];
+    const point=[fan.x,fan.y+.07,fan.z+.01];
     return [point,[fan.x,group.trayY,trunkZ],cabinet(group)];
   }
   function metres(points,scale) {
@@ -47,7 +62,7 @@ globalThis.plantaCableado=(() => {
   }
   function topology(gatewayCount=2) {
     const sections=groups.map((group,index)=>{
-      const key=index===0?"PRE":`S${index}`;
+      const key=group.key;
       const rtd=allocate(group.fans,`RTD-${key}`,rtdCapacity,true);
       const vibration=allocate(group.fans,`IOL-${key}`,ioCapacity);
       [...rtd,...vibration].forEach((module,i)=>{module.switchPort=i+1;});
@@ -89,7 +104,7 @@ globalThis.plantaCableado=(() => {
     const ioParts=standardIO.map(m=>({m,count:ioLengths.filter(v=>v===m).length}));
     const rj45=adam*cabinPatch+zone.reduce((total,item)=>total+item.uplink,coreCable);
     const dcLengths=feeds=>displayLength(feeds*1.5);
-    const rolloutFeeds=adam+al+7+gatewayCount;
+    const rolloutFeeds=adam+al+groups.length+1+gatewayCount;
     const measuredPortion=values=>values.includes(undefined)?undefined:values.reduce((sum,length)=>sum+length,0);
     return {
       zone,ioParts,scale,reserve,serviceLength,pilotBranch,pilotTrunk,network,
@@ -97,9 +112,9 @@ globalThis.plantaCableado=(() => {
         counts:{rtd:1,io:1,m12d:1,rj45:3,dc:4},gateway:1,switches:1,protect:4},
       rollout:{rtd:zone.reduce((total,item)=>total+item.rtd,0),io:measuredPortion(ioLengths),
         ioOut:ioLengths.filter(length=>length===undefined).length,m12d:al*cabinPatch,rj45,dc:dcLengths(rolloutFeeds),
-        counts:{rtd:50,io:50,m12d:al,rj45:adam+6+coreJumpers.length,dc:rolloutFeeds},
-        adam,al,gateway:gatewayCount,switches:7,protect:rolloutFeeds},
+        counts:{rtd:byId.size,io:byId.size,m12d:al,rj45:adam+groups.length+coreJumpers.length,dc:rolloutFeeds},
+        adam,al,gateway:gatewayCount,switches:groups.length+1,protect:rolloutFeeds},
     };
   }
-  return {floors,groups,byId,core,dryerRiser,preRiser,trunkZ,cabinet,trunk,branch,summarize,topology};
+  return {level,floors,groups,byId,positions,core,dryerRiser,preRiser,trunkZ,cabinet,trunk,branch,summarize,topology};
 })();

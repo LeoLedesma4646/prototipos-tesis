@@ -1,6 +1,15 @@
 "use strict";
 
 window.escena3D = (() => {
+  // Al abrir el archivo directamente no están disponibles las rutas del servidor de banco.
+  if(location.protocol==="file:"&&document.querySelector('a[href="demostracion"]')) {
+    document.querySelector(".brand").href="motor-ventilador.html";
+    for(const link of document.querySelectorAll('a[href="demostracion"]')) {
+      link.href="motor-ventilador.html";
+      link.textContent="Tablero del motor";
+      if(link.id==="pitch-run-link")link.hidden=true;
+    }
+  }
   const tau = Math.PI * 2;
   const subtract = (a,b)=>a.map((value,index)=>value-b[index]);
   const dot = (a,b)=>a.reduce((sum,value,index)=>sum+value*b[index],0);
@@ -19,7 +28,7 @@ window.escena3D = (() => {
   }
 
   function scene() {
-    const faces=[], wires=[], pins=[];
+    const faces=[], wires=[], pins=[], labels=[];
     let layer="", target="";
     function mark(next,draw) {
       const previous=layer;
@@ -31,30 +40,31 @@ window.escena3D = (() => {
       target=id;
       try {draw();} finally {target=previous;}
     }
-    function face(points,color) {
+    function face(points,color,metal=0) {
       const normal=normalized(cross(subtract(points[1],points[0]),subtract(points.at(-1),points[0])));
-      faces.push({points,color:material(color,.76+.35*Math.abs(dot(normal,light))),layer,target:target||layer});
+      faces.push({points,normal,metal,color:material(color,.69+.41*Math.abs(dot(normal,light))),layer,target:target||layer});
     }
     function box([x,y,z],[w,h,d],color) {
       const vertices=Array.from({length:8},(_,i)=>[x+(i&1?w/2:-w/2),y+(i&2?h/2:-h/2),z+(i&4?d/2:-d/2)]);
       for (const side of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]) face(side.map(i=>vertices[i]),color);
     }
-    function ring([x,y,z],profile,color,segments=42) {
+    function ring([x,y,z],profile,color,segments=42,metal=0) {
       const points=profile.map(([offset,r])=>Array.from({length:segments},(_,i)=>{
         const theta=tau*i/segments;
         return [x+Math.cos(theta)*r,y+Math.sin(theta)*r,z+offset];
       }));
-      loft(points,color);
+      loft(points,color,metal);
     }
-    function loft(sections,color) {
+    function loft(sections,color,metal=0) {
       for(let level=1;level<sections.length;level++) {
         const a=sections[level-1], b=sections[level];
-        for(let i=0;i<a.length;i++) { const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],color); }
+        for(let i=0;i<a.length;i++) { const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],color,metal); }
       }
     }
-    function path(points,color,width=2,dash=[],radius=0) { wires.push({points,color,width,dash,radius,layer}); }
+    function path(points,color,width=2,dash=[],radius=0) { wires.push({points,color,width,dash,radius,layer,target}); }
     function pin(point,id,label,color) { pins.push({point,id,label,color,layer}); }
-    return {faces,wires,pins,face,box,ring,loft,path,pin,mark,identify};
+    function label(point,id,text,side=0,color="#46535b") { labels.push({point,id,text,side,color,layer}); }
+    return {faces,wires,pins,labels,face,box,ring,loft,path,pin,label,mark,identify};
   }
 
   function depthLayer() {
@@ -69,10 +79,18 @@ window.escena3D = (() => {
     }
     const program=gl.createProgram();
     gl.attachShader(program,shader(gl.VERTEX_SHADER,`
-      attribute vec3 position;
-      attribute vec3 color;
+      attribute vec3 position, color;
+      attribute vec4 surface;
+      uniform vec4 rowX, rowY, rowZ;
       varying vec3 ink;
-      void main(){gl_Position=vec4(position,1.0);ink=color;}
+      void main(){
+        vec4 point=vec4(position,1.0);
+        gl_Position=vec4(dot(rowX,point),dot(rowY,point),dot(rowZ,point),1.0);
+        vec3 eye=normalize(-rowZ.xyz);
+        vec3 bisector=normalize(eye+vec3(-0.41,0.77,0.48));
+        float reflection=abs(dot(surface.xyz,bisector));
+        ink=color+surface.w*(0.23*pow(reflection,12.0)+0.16*pow(reflection,90.0));
+      }
     `));
     gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
       precision mediump float;
@@ -85,12 +103,15 @@ window.escena3D = (() => {
     gl.enable(gl.DEPTH_TEST);
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    for(const [name,offset] of [["position",0],["color",12]]) {
+    for(const [name,offset,size] of [["position",0,3],["color",12,3],["surface",24,4]]) {
       const location=gl.getAttribLocation(program,name);
       gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
+      gl.vertexAttribPointer(location,size,gl.FLOAT,false,40,offset);
     }
-    return function paint(faces,ctx,canvas,w,h) {
+    const rows=["rowX","rowY","rowZ"].map(key=>gl.getUniformLocation(program,key));
+    let previous, count=0;
+    // La geometría permanece en la GPU al girar, desplazar o acercar el modelo.
+    return function paint(faces,ctx,canvas,w,h,matrix) {
       if(gl.isContextLost())return false;
       if(surface.width!==canvas.width||surface.height!==canvas.height) {
         surface.width=canvas.width;
@@ -98,17 +119,27 @@ window.escena3D = (() => {
       }
       gl.viewport(0,0,surface.width,surface.height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const vertices=[];
-      for(const {points,color} of faces) {
-        const shade=color.map(channel=>channel/255);
-        for(let i=1;i<points.length-1;i++) {
-          for(const [x,y,z] of [points[0],points[i],points[i+1]]) {
-            vertices.push(x*2/w-1,1-y*2/h,-z/18,...shade);
+      if(previous!==faces) {
+        previous=faces;
+        count=faces.reduce((sum,f)=>sum+3*(f.points.length-2),0);
+        const data=new Float32Array(count*10);
+        let offset=0;
+        for(const {points,color,normal,metal} of faces) {
+          const [r,g,b]=color;
+          const vertex=p=>{
+            for(let k=0;k<3;k++)data[offset++]=p[k];
+            data[offset++]=r/255;data[offset++]=g/255;data[offset++]=b/255;
+            for(let k=0;k<3;k++)data[offset++]=normal[k];
+            data[offset++]=metal;
+          };
+          for(let i=1;i<points.length-1;i++) {
+            vertex(points[0]);vertex(points[i]);vertex(points[i+1]);
           }
         }
+        gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
       }
-      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.TRIANGLES,0,vertices.length/6);
+      rows.forEach((row,i)=>gl.uniform4fv(row,matrix[i]));
+      gl.drawArrays(gl.TRIANGLES,0,count);
       ctx.drawImage(surface,0,0,w,h);
       return true;
     };
@@ -122,13 +153,14 @@ window.escena3D = (() => {
     let panMode=false, highlight="", isolate=false, selection=new Set();
     const contact=new Map();
     let touchTap, pair, pairFrame=0;
-    let request=0;
+    let request=0, prepared, projectForPick;
+    function invalidate(){prepared=null;schedule();}
     function render() {
       request=0;
       const rect=canvas.getBoundingClientRect();
       width=rect.width;height=rect.height;
       if (!width||!height) return;
-      const pixelRatio=Math.min(window.devicePixelRatio||1,2);
+      const pixelRatio=Math.min(Math.max(window.devicePixelRatio||1,1.5),2);
       if(canvas.width!==Math.round(width*pixelRatio)||canvas.height!==Math.round(height*pixelRatio)) {
         canvas.width=Math.round(width*pixelRatio);canvas.height=Math.round(height*pixelRatio);
       }
@@ -172,8 +204,8 @@ window.escena3D = (() => {
       for(const wire of geometry.wires.filter(w=>w.width<1&&visible(w))) drawWire(wire);
       const muted=[224,235,234];
       const selectedTone=[255,199,91];
-      const faces=geometry.faces.filter(visible).map(face=>({
-        points:face.points.map(project),
+      prepared??=geometry.faces.filter(visible).map(face=>({
+        ...face,
         color:!prominent(face)
           ? face.color.map((value,index)=>Math.round(.23*value+.77*muted[index]))
           : chosen(face)
@@ -181,8 +213,13 @@ window.escena3D = (() => {
             : face.color,
         target:pickable(face)?face.target:"",
       }));
-      projected=faces;
-      if(!layer?.(faces,ctx,canvas,width,height)) {
+      const row=(axis,pan,factor)=>[...axis.map(x=>x*factor),(pan-dot(axis,view.center))*factor];
+      const matrix=[row([cy,0,sy],view.pan[0],2*scale/width),
+        row([sp*sy,cp,-sp*cy],-view.pan[1],2*scale/height),row([-cp*sy,sp,cp*cy],0,-1/40)];
+      projectForPick=project;
+      projected=null;
+      if(!layer?.(prepared,ctx,canvas,width,height,matrix)) {
+        const faces=projected=prepared.map(face=>({...face,points:face.points.map(project)}));
         for(const face of faces)face.depth=face.points.reduce((sum,p)=>sum+p[2],0)/face.points.length;
         faces.sort((a,b)=>a.depth-b.depth);
         for(const {points,color} of faces) {
@@ -205,13 +242,33 @@ window.escena3D = (() => {
         ctx.globalAlpha=1;
         return {x,y,id:pin.id,radius:16};
       });
+      const occupied=[];
+      for(const label of geometry.labels.filter(pickable)) {
+        const [x,y]=project(label.point);
+        if(x<0||y<0||x>width||y>height)continue;
+        ctx.font=width<500?"600 11px Segoe UI, sans-serif":"600 12px Segoe UI, sans-serif";
+        const bounds=ctx.measureText(label.text).width+(width<500?12:18);
+        const left=Math.max(7,Math.min(width-bounds-7,x-bounds/2+label.side*(width<500?20:43)));
+        const top=Math.max(7,Math.min(height-30,y-46));
+        if(occupied.some(([a,b,w])=>left<a+w+5&&left+bounds+5>a&&Math.abs(top-b)<28))continue;
+        occupied.push([left,top,bounds]);
+        stroke([[x,y],[left+bounds/2,top+12]],label.color,1.15);
+        ctx.fillStyle=label.color;
+        ctx.beginPath();ctx.arc(x,y,3.1,0,tau);ctx.fill();
+        ctx.fillStyle="#ffffff";
+        ctx.beginPath();ctx.roundRect(left,top,bounds,23,5);ctx.fill();
+        ctx.lineWidth=1;ctx.strokeStyle="#b7c2c7";ctx.stroke();
+        ctx.fillStyle=label.color;ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.fillText(label.text,left+bounds/2,top+11.5);
+        if(label.id)hits.push({id:label.id,x:left+bounds/2,y:top+11.5,half:bounds/2,radius:12});
+      }
     }
     function schedule() { if(!request)request=window.requestAnimationFrame(render); }
     const boundZoom=value=>Math.max(.38,Math.min(32,value));
     const pixelsAt=level=>Math.min(width/view.span[0],height/view.span[1])*level;
     function set(next) {
       view={...view,...next};
-      view.pitch=Math.max(-1.36,Math.min(1.36,view.pitch));
+      view.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,view.pitch));
       view.zoom=boundZoom(view.zoom);
       schedule();
     }
@@ -246,9 +303,12 @@ window.escena3D = (() => {
     }
     function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
     function pick(x,y) {
+      if(request){window.cancelAnimationFrame(request);render();}
+      if(!prepared)return "";
       const nearest=hits.map(hit=>({...hit,distance:Math.hypot(hit.x-x,hit.y-y)}))
-        .filter(hit=>hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
+        .filter(hit=>hit.half?Math.abs(hit.x-x)<=hit.half&&Math.abs(hit.y-y)<=hit.radius:hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
       if(nearest)return nearest.id;
+      projected??=prepared.map(face=>({points:face.points.map(projectForPick),target:face.target}));
       let best=-Infinity, selected="";
       for(const {points,target} of projected) {
         const [ax,ay,az]=points[0];
@@ -357,10 +417,11 @@ window.escena3D = (() => {
     });
     new ResizeObserver(schedule).observe(canvas);
     return {
-      show(next){geometry=next;schedule();},set,zoom,reset(){set(initial);},
+      show(next){geometry=next;invalidate();},set,zoom,reset(){set(initial);},
+      home(next){initial={...initial,pan:[0,0],zoom:1,...next};set(initial);},
       setPanMode(active){panMode=active;canvas.classList.toggle('pan-mode',active);},
-      highlight(layer,alone){highlight=layer;isolate=alone;schedule();},
-      select(ids){selection=new Set(ids);schedule();},
+      highlight(layer,alone){highlight=layer;isolate=alone;invalidate();},
+      select(ids){selection=new Set(ids);invalidate();},
     };
   }
 

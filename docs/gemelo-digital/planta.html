@@ -3,15 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10343a">
-  <title>Línea Pavan 3D · Gemelo digital</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>Línea GEA PAVAN 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=ficha-y-gestos">
-  <script defer src="escena-3d.js?v=ficha-y-gestos"></script>
-  <script defer src="planta-equipos-3d.js?v=instalacion"></script>
-  <script defer src="planta-cableado.js?v=instalacion"></script>
-  <script defer src="planta-3d.js?v=ficha-y-gestos"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-4">
+  <script defer src="escena-3d.js?v=pavan-4"></script>
+  <script defer src="planta-equipos-3d.js?v=pavan-4"></script>
+  <script defer src="planta-cableado.js?v=pavan-4"></script>
+  <script defer src="conjunto-3d.js?v=pavan-4"></script>
+  <script defer src="recorrido-3d.js?v=pavan-4"></script>
+  <script defer src="red-banner.js?v=pavan-4"></script>
+  <script defer src="instalacion-3d.js?v=pavan-4"></script>
+  <script defer src="panel-banner.js?v=pavan-4"></script>
+  <script defer src="planta-3d.js?v=pavan-4"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -27,30 +32,54 @@
   <main class="shell">
     <section class="intro">
       <div>
-        <p class="mode">Propuesta de instrumentación · Distribución referencial</p>
-        <h1>Línea Pavan Multi-Tier 3D</h1>
-        <p class="muted">50 ventiladores en el alcance. Selecciona un equipo para seguir sus cables y sus datos hasta el gemelo digital.</p>
+        <p class="mode">GEA PAVAN · Pasta larga</p>
+        <h1>Línea de producción en 3D</h1>
+        <p class="muted">Secador de tres pisos con motores centrales y dos turbinas por motor. Distribución y medidas referenciales.</p>
       </div>
     </section>
-    <section class="panel viewer-panel" aria-labelledby="plant-heading">
+    <section class="panel viewer-panel" aria-labelledby="scope-label">
+      <div class="process-labels" aria-label="Aislar un área de la planta">
+        <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
+        <button type="button" data-frame="sec" aria-pressed="false">Solo secador</button>
+        <button type="button" data-frame="piso" aria-pressed="false">Un piso</button>
+        <button type="button" data-frame="clima" aria-pressed="false">Humidificado y enfriado</button>
+        <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
+        <select id="stage-select" aria-label="Aislar una etapa de producción">
+          <option value="" disabled selected>Aislar otra etapa</option>
+        </select>
+        <button type="button" id="net-start" data-network="red" aria-pressed="false">Red IoT</button>
+
+      </div>
+      <div class="net-tools" id="net-tools" hidden>
+        <div class="net-isolate" aria-label="Aislar en la red del secador">
+          <button type="button" data-network="red">Todo</button>
+          <button type="button" data-network="cables">Cables</button>
+          <button type="button" data-network="sensores">Sensores</button>
+          <button type="button" data-network="maestros">Maestros</button>
+          <button type="button" data-network="postes">Tótems y gabinete</button>
+          <button type="button" data-network="salida">Pasarela y nube</button>
+          <button type="button" data-network="ruta">Ruta del motor</button>
+        </div>
+        <a href="#banner-panel" id="b-tune">Configurar red</a>
+      </div>
       <div class="viewer-top">
         <div class="view-locations">
-          <h2 id="plant-heading">Ventilador y cableado</h2>
-          <div class="view-tools">
-            <select id="area" aria-label="Ubicación del ventilador">
+          <h2 id="scope-label">Línea completa</h2>
+          <div id="location-tools" class="view-tools">
+            <select id="area" aria-label="Área y piso del conjunto">
               <option value="pre">Presecado</option>
               <option value="1">Secado · Piso 1</option>
               <option value="2">Secado · Piso 2</option>
               <option value="3">Secado · Piso 3</option>
-              <option value="4">Secado · Piso 4</option>
-              <option value="5">Secado · Piso 5</option>
+              <option value="hu">Humidificado</option>
+              <option value="en">Enfriado</option>
             </select>
-            <select id="fan-id" aria-label="Identificador del ventilador"></select>
-            <label class="wiring-toggle"><input type="checkbox" id="all-wiring" checked>Mostrar los 50 ramales</label>
+            <select id="fan-id" aria-label="Identificador de conjunto ilustrativo"></select>
           </div>
         </div>
         <div class="view-tools" aria-label="Controles de la vista">
           <button class="button secondary" type="button" id="front">Frontal</button>
+          <button class="button secondary" type="button" id="top">Superior</button>
           <button class="button secondary" type="button" id="pan" aria-pressed="false">Panear</button>
           <button class="button secondary" type="button" id="reset">Restablecer</button>
           <button class="button secondary zoom" type="button" id="less" aria-label="Alejar">−</button>
@@ -58,36 +87,11 @@
           <button class="button secondary full-view" type="button" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
         </div>
       </div>
-      <div class="process-labels" aria-label="Encuadre de la planta">
-        <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
-        <button type="button" data-frame="pre" aria-pressed="false">Presecado · 10</button>
-        <button type="button" data-frame="sec" aria-pressed="false">Secado · 40 en 5 pisos</button>
-        <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
-        <button type="button" data-frame="io" aria-pressed="false">Gabinete de zona</button>
-        <button type="button" data-frame="central" aria-pressed="false">Gabinete central</button>
-        <label class="layer-control" id="plant-layer-control">
-          <span>Resaltar</span>
-          <select id="plant-layer" aria-label="Resaltar capa en la línea">
-            <option value="">Todo</option>
-            <option value="seleccion">Elementos seleccionados</option>
-            <option value="cables">Cableado</option>
-            <option value="sensores">Sensores</option>
-            <option value="ventilador">Ventilador seleccionado</option>
-          </select>
-        </label>
-        <label class="wiring-toggle" id="plant-isolate-control" hidden><input type="checkbox" id="plant-isolate">Ocultar el resto</label>
-        <div class="selection-tools" data-selection-settings hidden>
-          <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
-          <span data-selection-count role="status">0 seleccionados</span>
-          <button class="button secondary" type="button" disabled>Limpiar selección</button>
-        </div>
-      </div>
-      <p class="viewer-instructions mouse-guide">Gira con clic izquierdo o Ctrl + clic derecho al arrastrar. Panea con Mayús, Ctrl + clic izquierdo o el botón central. Usa la rueda para acercar o alejar.</p>
-      <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
-      <p id="thermal-reading" class="viewer-instructions thermal-reading" hidden></p>
+      <p class="viewer-instructions mouse-guide">Arrastra para girar. Usa Mayús y arrastra para panear. Acerca con la rueda y selecciona una pieza con un clic.</p>
+      <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos y sepáralos para acercar.</p>
       <div class="scene-stage">
         <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
-          La planta incluye presecado, secado de cinco pisos, enfriado y corte. Las conexiones se describen bajo el modelo.
+          Desde el cernido hasta el empaletado, con secador de tres pisos y ventilación central doble.
         </canvas>
         <aside class="scene-inspector" aria-label="Ficha del elemento seleccionado" hidden>
           <button type="button" class="button secondary inspector-dismiss" aria-label="Quitar selección">×</button>
@@ -98,25 +102,173 @@
           </div>
         </aside>
       </div>
-      <div class="view-legend">
-        <span><i class="swatch product"></i>Recorrido de la pasta</span>
-        <span><i class="swatch air"></i>Aire de retorno</span>
-        <span><i class="swatch hot-air"></i>Aire caliente hacia la pasta</span>
-        <span><i class="swatch coil"></i>Serpentines con agua caliente</span>
+      <div class="stage-foot">
+        <p id="stage-caption" role="status"></p>
+        <a id="open-fan" href="ventilador.html">Ver motor del secador en 3D</a>
+      </div>
+      <div class="plant-settings">
+        <label class="wiring-toggle" id="label-toggle"><input type="checkbox" id="show-labels" checked>Etiquetas</label>
+        <label class="wiring-toggle" id="route-toggle"><input type="checkbox" id="show-route">Recorrido</label>
+        <label class="wiring-toggle" id="pasta-toggle"><input type="checkbox" id="hide-pasta">Ocultar pasta</label>
+        <label class="wiring-toggle" id="open-toggle"><input type="checkbox" id="open-chamber" checked>Ver interior</label>
+        <label class="wiring-toggle" id="panels-toggle"><input type="checkbox" id="show-panels">Paneles exteriores</label>
+        <label class="wiring-toggle" id="cables-toggle"><input type="checkbox" id="all-wiring">Red y cableado</label>
+        <label class="layer-control" id="plant-layer-control">
+          <span>Resaltar</span>
+          <select id="plant-layer" aria-label="Resaltar capa en la línea">
+            <option value="">Todo</option>
+            <option value="seleccion">Elementos seleccionados</option>
+            <optgroup label="Red IoT · Secador" id="net-layers"></optgroup>
+            <option value="motores">Filas de motores</option>
+            <option value="ventilador">Conjunto seleccionado</option>
+          </select>
+        </label>
+        <label class="wiring-toggle" id="plant-isolate-control" hidden><input type="checkbox" id="plant-isolate">Ocultar el resto</label>
+        <div class="selection-tools" data-selection-settings hidden>
+          <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
+          <span data-selection-count role="status">0 seleccionados</span>
+          <button class="button secondary" type="button" disabled>Limpiar selección</button>
+        </div>
+      </div>
+      <div class="view-legend" id="air-key" hidden>
+        <span><i class="swatch air"></i>Retorno y aspiración</span>
+        <span><i class="swatch hot-air"></i>Impulsión hacia la pasta</span>
+      </div>
+      <div class="view-legend net-legend" id="banner-key" hidden>
+        <span data-kind="iol"><i></i>IO-Link M12</span>
+        <span data-kind="ethernet"><i></i>Ethernet</span>
+        <span data-kind="dc"><i></i>24 V CC</span>
+        <span data-kind="salida"><i></i>MQTT/TLS · enlace lógico</span>
+        <span id="net-limits" hidden>Revisar recorrido</span>
+      </div>
+      <p id="legacy-flag" hidden>Diseño anterior con Pt100 y VVB001. <button class="button secondary" type="button" data-network="red">Volver a la red Banner</button></p>
+      <div class="view-legend" id="wire-key" hidden>
         <span><i class="swatch signals"></i>Pt100 y red de datos</span>
         <span><i class="swatch io-link"></i>Ramal IO-Link de vibración</span>
         <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
-        <span><i class="swatch housing"></i>Alimentación del motor</span>
       </div>
     </section>
+    <section class="panel evidence-panel net-panel" id="banner-panel" aria-labelledby="banner-title">
+      <div class="head-net">
+        <div><p class="net-kicker">Secador · Anteproyecto</p><h2 id="banner-title">Red de vibración de los tres pisos</h2></div>
+        <button type="button" class="button secondary" data-network="red">Ver red en 3D</button>
+      </div>
+      <p>Un cable M12 lleva alimentación y datos de cada Banner QM30VT3-KQP al maestro de su piso. Los maestros quedan fuera de la cámara. La propuesta inicial añade un segundo sensor al motor piloto para comparar ambos apoyos.</p>
+      <div class="net-grid" id="network-choices">
+        <label>Cobertura<select id="b-profile">
+          <option value="pilot">Solo piloto · 2 sensores</option>
+          <option value="base">Un apoyo por motor · 18</option>
+          <option value="plus" selected>Dos en el piloto · 19</option>
+          <option value="dual">Ambos en todos · 36</option>
+        </select></label>
+        <label>Piloto ilustrativo<select id="b-pilot"></select></label>
+        <label>Red local<select id="b-topology"><option value="star">Ethernet en estrella</option><option value="chain">Ethernet en cadena</option></select></label>
+        <label>Enlace con la planta<select id="b-uplink"><option value="lan">Ethernet existente</option><option value="wifi">Puente Wi-Fi exterior</option></select></label>
+        <label>Envío de datos<select id="b-edge"><option value="no">MQTT desde maestros</option><option value="yes">Pasarela con histórico</option></select></label>
+      </div>
+      <dl class="net-summary" id="b-summary" aria-live="polite"></dl>
+      <p id="b-scheme"></p>
+      <p class="net-warning"><strong>Antes de instalar</strong> mide la temperatura del apoyo, del aire y de los conectores. El límite del sensor es 105 °C y el del maestro es 70 °C. Verifica humedad, condensación, limpieza y tránsito de las cañas.</p>
+      <details class="metrado-detail" id="b-lengths">
+        <summary>Metrado por sensor, maestro y puerto</summary>
+        <p>Las distancias iniciales son un ejemplo editable. La geometría del dibujo es esquemática. Los metros se calculan con estas entradas y puedes sustituir el recorrido de cada sensor por una medición en bandeja.</p>
+        <div class="net-grid compact-inputs" id="b-distances">
+          <label>Entre motores (m)<input id="b-pitch" type="number" min="0.1" max="100" value="2.5" step="any"></label>
+          <label>Salida a maestro (m)<input id="b-cross" type="number" min="0.15" max="150" value="6" step="any"></label>
+          <label>Gabinete al centro P1 (m)<input id="b-feed" type="number" min="0.1" max="250" value="9" step="any"></label>
+          <label>Subida por piso (m)<input id="b-rise" type="number" min="0.1" max="100" value="3" step="any"></label>
+          <label>Enlace de planta (m)<input id="b-uplinkMetres" type="number" min="0.1" max="500" value="15" step="any"></label>
+          <label>Holgura por tramo (m)<input id="b-slack" type="number" min="0" max="10" value="0.5" step="any"></label>
+          <label>Reserva (%)<input id="b-margin" type="number" min="0" max="50" value="10" step="any"></label>
+        </div>
+        <p id="b-dist-info"></p>
+        <p id="b-length-alert" class="net-error" role="alert" hidden></p>
+        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Rutas de sensores Banner">
+          <table class="banner-routes">
+            <thead><tr><th>Piso</th><th>Motor y apoyo</th><th>Maestro</th><th>Puerto</th><th>Ruta sin reserva (m)</th><th>Con reserva (m)</th><th>Cable y chicote</th><th>Vista</th></tr></thead>
+            <tbody id="b-ports"></tbody>
+          </table>
+        </div>
+        <p>La entrada vacía usa la estimación en gris. Al escribir, reemplazas la longitud antes de holgura y reserva. I y D indican los apoyos izquierdo y derecho. Los recorridos de la opción de dos maestros por piso se guardan aparte durante esta sesión.</p>
+        <div class="metrado-table" tabindex="0" aria-label="Troncales y alimentación de maestros">
+          <table><thead><tr><th>Maestro</th><th>Puertos</th><th>Origen Ethernet</th><th>Conexión</th><th>Ethernet (m)</th><th>24 V (m)</th><th>Carga (A)</th></tr></thead><tbody id="b-trunks"></tbody></table>
+        </div>
+        <div class="net-actions">
+          <button type="button" class="button secondary" id="b-export">Descargar metrado CSV</button>
+          <button type="button" class="button secondary" id="b-defaults">Restablecer distancias</button>
+        </div>
+      </details>
+      <details class="metrado-detail" id="b-costs">
+        <summary>Comparar cobertura y costo parcial en USD</summary>
+        <p>Precios unitarios de consulta en EE. UU. Puedes reemplazarlos con una cotización en la misma moneda. La comparación incluye sensores, maestros y extensiones M12 disponibles. La instalación, los impuestos y el envío se cotizan aparte.</p>
+        <div id="b-prices" class="net-grid compact-inputs"></div>
+        <div class="metrado-table" tabindex="0" aria-label="Comparación de escenarios IO-Link">
+          <table><thead><tr><th>Cobertura</th><th>Sensores</th><th>Maestros</th><th>Puertos libres</th><th>Equipos USD</th><th>Extensiones USD</th><th>Parcial USD</th></tr></thead><tbody id="b-cost-table"></tbody></table>
+        </div>
+        <p id="b-order"></p>
+        <p>Faltan la red, la fuente, las protecciones, los cables de 24 V y Ethernet, los soportes, las bandejas, los pasamuros, el montaje, la integración, la nube y cualquier pasarela o radio adicional. Se puede reutilizar infraestructura previa verificada.</p>
+        <div class="source-links">
+          <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/QM30VT3-KQP/29371115" target="_blank" rel="noopener">Sensor</a>
+          <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/DXMR110-8K/20193305" target="_blank" rel="noopener">Maestro</a>
+          <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/BC-M12F4-M12M4-22-5/22278400" target="_blank" rel="noopener">M12 de 5 m</a>
+          <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/BC-M12F4-M12M4-22-10/22278348" target="_blank" rel="noopener">M12 de 10 m</a>
+          <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/BC-M12F4-M12M4-22-15/22278347" target="_blank" rel="noopener">M12 de 15 m</a>
+        </div>
+      </details>
+      <details class="metrado-detail" id="b-install">
+        <summary>Conexión, ruido eléctrico y salida a la nube</summary>
+        <p>El QM30VT3-KQP triaxial usa un puerto IO-Link clase A. El pin 1 lleva alimentación, el 3 es el retorno, el 4 es C/Q, el 2 es salida discreta opcional y el 5 queda libre. El sensor carece de radio. Los puertos de alimentación del maestro tienen un pinout distinto.</p>
+        <p>Usa una ruta de instrumentación independiente del cableado del variador y los motores. Si hay que cruzar potencia, hazlo a 90°. Comprueba equipotencialidad y terminación de pantallas con personal autorizado. El cable debe quedar sujeto sin transmitir esfuerzos al sensor.</p>
+        <p>El DXMR110-8K puede publicar indicadores por MQTT/TLS. Una pasarela opcional puede guardar datos durante cortes y reunir la corriente y las RPM disponibles. Si falta un enlace de red, un puente Wi-Fi exterior requiere alimentación y una prueba de cobertura en producción.</p>
+        <p>Validar el bit de dato válido y la conexión del puerto antes de usar la lectura. Una desconexión se marca como dato ausente. El visor es local y no envía datos a la nube.</p>
+        <div class="source-links">
+          <a href="https://info.bannerengineering.com/cs/groups/public/documents/literature/252274.pdf#page=31" target="_blank" rel="noopener">Montaje y pines · Banner</a>
+          <a href="https://info.bannerengineering.com/cs/groups/public/documents/literature/233479.pdf#page=10" target="_blank" rel="noopener">DXMR110-8K · Banner</a>
+          <a href="https://info.bannerengineering.com/cs/groups/public/documents/literature/236186.pdf" target="_blank" rel="noopener">Cable M12 A</a>
+          <a href="https://io-link.com/fileadmin/user_upload/Downloads/About_IO-Link/IO-Link_System_Description_eng_2018.pdf#page=7" target="_blank" rel="noopener">Alcance IO-Link</a>
+        </div>
+      </details>
+    </section>
+    <section class="panel evidence-panel" aria-label="Alcance del modelo">
+      <h2>Distribución estimada de 80 ventiladores</h2>
+      <p>El modelo representa 40 motores con dos turbinas cada uno. Presecado reúne 12 motores y 24 ventiladores. Secado reúne 18 motores y 36 ventiladores, con 6 motores en cada uno de sus tres pisos.</p>
+      <p>Quedan 10 motores para humidificado y enfriado. El reparto entre ambas cámaras es provisional. Puedes cambiarlo sin modificar el total.</p>
+      <form class="inventory" id="distribution">
+        <label>Motores restantes
+          <select id="humid-count" name="hum"></select>
+        </label>
+        <button class="button secondary" type="submit">Aplicar al modelo</button>
+      </form>
+      <p id="distribution-note" role="status"></p>
+      <p>El inventario por etapa, la geometría de las descargas y la configuración fuera del secador requieren verificación. Los códigos y las longitudes son ilustrativos.</p>
+      <details class="metrado-detail">
+        <summary>¿Humidificado y enfriado son cámaras separadas?</summary>
+        <p>El modelo separa las dos funciones para poder inspeccionarlas. El humidificado favorece la redistribución de la humedad residual y el enfriado baja la temperatura de la pasta. La división física se representa de forma provisional.</p>
+        <p>El esquema Multi-Tier de GEA identifica el secador y el enfriador. La figura 2.4 de Delgado Mormontoy reproduce un corte transversal del catálogo PAVAN TAS rotulado para ambas funciones. Para distinguir dos recintos de dos zonas internas hace falta el plano longitudinal del equipo instalado.</p>
+        <div class="source-links">
+          <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Proceso Multi-Tier · GEA</a>
+          <a href="https://repositorio.unac.edu.pe/backend/api/core/bitstreams/6f7f8d58-9df4-469c-bbc3-ed4e8a6f7ad7/content#page=25" target="_blank" rel="noopener">Corte del enfriador · UNAC, fig. 2.4</a>
+          <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=111" target="_blank" rel="noopener">Otra línea Pavan de tres pisos · UFBA, fig. 37</a>
+        </div>
+      </details>
+    </section>
+    <details id="legacy-panel" class="panel evidence-panel">
+      <summary>Consultar diseño anterior con Pt100, ifm VVB001 y AL1350</summary>
+      <p>Este escenario se conserva para comparar el diseño inicial. Su metrado es independiente de la red Banner.</p>
+      <label class="wiring-toggle"><input id="legacy-mode" type="checkbox">Mostrar el diseño anterior en el visor</label>
+        <div class="stage-actions">
+          <button type="button" data-frame="io" aria-pressed="false">Gabinete de zona</button>
+          <button type="button" data-frame="central" aria-pressed="false">Gabinete central</button>
+        </div>
     <section class="panel evidence-panel wiring-map" aria-labelledby="wiring-title">
-      <h2 id="wiring-title">Ruta del ventilador seleccionado</h2>
+      <h2 id="wiring-title">Ruta del conjunto seleccionado</h2>
+      <p>Ejercicio de cableado con la instrumentación previa de temperatura y vibración. Cada ramal corresponde a un motor. Los recorridos y costos dependen del escenario dibujado.</p>
       <dl class="route-list" id="fan-route"></dl>
       <details class="metrado-detail">
-        <summary>Asignaciones de los 50 ventiladores</summary>
-        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Conexiones por ventilador">
+        <summary>Asignaciones de los 40 conjuntos del ejemplo</summary>
+        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Conexiones por motor">
           <table>
-            <thead><tr><th scope="col">Ventilador</th><th scope="col">PT100 → módulo / canal</th><th scope="col">Vibración → maestro / puerto</th><th scope="col">Switch de zona y llegada central</th><th scope="col">Pasarela</th></tr></thead>
+            <thead><tr><th scope="col">Motor</th><th scope="col">PT100 → módulo / canal</th><th scope="col">Vibración → maestro / puerto</th><th scope="col">Switch de zona y llegada central</th><th scope="col">Pasarela</th></tr></thead>
             <tbody id="fan-map"></tbody>
           </table>
         </div>
@@ -125,7 +277,7 @@
         <summary>Ocupación por módulo, switch y pasarela</summary>
         <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Ocupación y equipos">
           <table>
-            <thead><tr><th scope="col">Equipo</th><th scope="col">Capacidad u ocupación</th><th scope="col">Ventiladores atendidos</th></tr></thead>
+            <thead><tr><th scope="col">Equipo</th><th scope="col">Capacidad u ocupación</th><th scope="col">Motores atendidos</th></tr></thead>
             <tbody id="equipment-map"></tbody>
           </table>
         </div>
@@ -146,11 +298,11 @@
     </section>
     <section class="panel evidence-panel metrado-panel" aria-labelledby="metrado-title">
       <h2 id="metrado-title">Metrado y equipos de instrumentación</h2>
-      <p>Estimación a partir del recorrido 3D. El piloto corresponde a un ventilador representativo del piso 3. Ajusta la escala tras medir un tramo de referencia en planta.</p>
+      <p>Simulación con precios del diseño anterior y cantidades de ejemplo. El piloto SE-21 es una posición ilustrativa del piso 3. Este ejercicio no sustituye el presupuesto de tesis. Ajusta la escala tras medir un tramo de referencia en planta.</p>
       <div class="metrado-controls">
         <label for="model-scale">Metros por unidad del plano 3D</label>
         <input type="number" id="model-scale" min="0.5" max="10" step="0.1" value="3">
-        <label for="gateway-count">Pasarelas para 50 ventiladores</label>
+        <label for="gateway-count">Pasarelas del ejemplo</label>
         <select id="gateway-count">
           <option value="1">1 · opción económica</option>
           <option value="2" selected>2 · captura dividida</option>
@@ -158,12 +310,12 @@
       </div>
       <div class="metrado-table cost-table" tabindex="0" aria-label="Cantidades, metraje y presupuesto de instrumentación">
         <table>
-          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Costo piloto</th><th scope="col">Despliegue · 50</th><th scope="col">Costo despliegue</th></tr></thead>
+          <thead><tr><th scope="col">Partida</th><th scope="col">Piloto · 1</th><th scope="col">Costo piloto</th><th scope="col">Ejemplo · 40 motores</th><th scope="col">Costo del ejemplo</th></tr></thead>
           <tbody id="metrado-body"></tbody>
           <tfoot id="metrado-total"></tfoot>
         </table>
       </div>
-      <p id="cost-scope">Presupuesto de equipos y materiales sin IGV, flete, importación ni mano de obra. El despliegue incluye el ventilador del piloto.</p>
+      <p id="cost-scope">Presupuesto de equipos y materiales sin IGV, flete, importación ni mano de obra. El ejemplo incluye el motor piloto.</p>
       <details class="metrado-detail">
         <summary>Fuentes de precios y supuestos</summary>
         <p>La base de la tesis usa S/ 3,46 por dólar. Se conserva el kit ZZ0809 para el primer sensor y maestro. Se añaden unidades sueltas para los demás puntos. Confirma el kit y los equipos de importación antes de comprar.</p>
@@ -185,7 +337,7 @@
         <summary>Desglose de cables por zona y longitud</summary>
         <div class="metrado-table" tabindex="0" aria-label="Metraje por zona">
           <table>
-            <thead><tr><th scope="col">Zona</th><th scope="col">Ventiladores</th><th scope="col">RTD</th><th scope="col">IO-Link</th><th scope="col">Troncal Ethernet</th></tr></thead>
+            <thead><tr><th scope="col">Zona</th><th scope="col">Motores</th><th scope="col">RTD</th><th scope="col">IO-Link</th><th scope="col">Troncal Ethernet</th></tr></thead>
             <tbody id="metrado-zones"></tbody>
           </table>
         </div>
@@ -200,16 +352,16 @@
         <a href="https://support.industry.siemens.com/cs/attachments/109814142/iot2050_operating_instructions_en_en-US.pdf#page=26" target="_blank" rel="noopener">Alimentación y protección del IOT2050</a>
       </div>
     </section>
+    </details>
     <section class="panel evidence-panel">
       <h2>Configuración de referencia</h2>
-      <p>El reparto de 50 ventiladores se aproxima con las cañas simultáneas de ambas cámaras. En presecado, 50 × 250 ÷ 1 200 = 10,4, redondeado a 10. En secado, 50 × 950 ÷ 1 200 = 39,6, redondeado a 40 y distribuido en ocho por piso.</p>
-      <p>El conteo de esta propuesta abarca presecado y secado. Queda por verificar el inventario de equipos en humidificado y enfriado, así como la posición de los ventiladores y las bandejas en planta.</p>
-      <p>El piloto instrumenta un ventilador. Para escalar a 50 se dimensionarán los módulos de adquisición, los puertos y los gabinetes por zona. Las señales de los sensores llegan al gabinete de zona y los datos viajan por la red industrial hasta la pasarela.</p>
-      <p>En el corte, la hélice está orientada hacia el serpentín. El aire cruza la batería de agua caliente y luego pasa por la pasta colgada. Los equipos de adquisición se dibujan a escala con dimensiones de referencia. Las posiciones y trayectos deben comprobarse en la instalación.</p>
-      <p>El PLC y el variador se ilustran como equipos de referencia. El modelo instalado se confirmará en planta.</p>
+      <p>La secuencia combina el diagrama de operaciones y el SIPOC de pasta larga. El acumulador recibe las cañas entre enfriado y peinado. La línea Multi-Tier de GEA sirve como referencia de proceso. Falta identificar la variante comercial instalada.</p>
+      <p>«Ver interior» retira las tapas de distribución y los deflectores laterales para inspeccionar las cañas. El corte térmico conserva esos elementos. El corte propone dos descargas descendentes, una batería de calentamiento de aire por agua caliente sobre las cañas de cada lado y un retorno exterior a cada boca de aspiración. Las placas deflectoras separan los recorridos. El dibujo muestra el sentido previsto del aire. Quedan por medir las holguras, la presión disponible y los caudales.</p>
+      <p>El PLC, el variador, la red y las posiciones de sensores se muestran como referencias. La ubicación exacta de cada equipo y las señales disponibles se verifican en planta.</p>
       <div class="source-links">
         <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>
         <a href="https://d3fm6mi9os3i9d.cloudfront.net/products/brochure/Pavan_dry_pasta_ENG_4.pdf#page=16" target="_blank" rel="noopener">Diagrama de recirculación de Pavan</a>
+        <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=89" target="_blank" rel="noopener">Baterías y deflectores · UFBA, figs. 24 y 25</a>
         <a href="https://patents.google.com/patent/EP4239268A1/en" target="_blank" rel="noopener">Referencia de Fava sobre intercambio y secado</a>
         <a href="https://tableeditor.cicservice.siemens.com/teddatasheet/?caller=documentservice&amp;format=PDF&amp;language=en&amp;mlfbs=6ES7647-0BA00-0YA2" target="_blank" rel="noopener">Ficha SIMATIC IOT2050</a>
         <a href="https://advdownload.advantech.com/productfile/Downloadfile4/1-2B6FKTG/ADAM-6000_User_Manaul_Ed.12-FINAL.pdf#page=24" target="_blank" rel="noopener">Montaje de módulos ADAM en riel DIN</a>

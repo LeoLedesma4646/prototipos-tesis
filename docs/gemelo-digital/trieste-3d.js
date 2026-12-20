@@ -120,9 +120,16 @@ window.trieste3D=(()=>{
       return;
     }
     legs(-15.17,2.33,1.69,2.86);
-    for(const s of [-1,1])box(-15.21,1.25,s*1.42,2.02,1.96,.11,steel);
+    // Bastidor abierto para ver los tres rodillos y la caída de las hebras.
+    for(const side of [-1,1])box(-15.17,2.3,side*1.43,1.81,.06,.07,edge);
     for(let j=0;j<3;j++){
       const x=-15.94+.61*j,y=2.03-.438*j;
+      for(const side of [-1,1]){
+        const z=side*1.43;
+        box(-15.17,y-.09,z,1.69,.045,.05,steel);
+        box(x,y-.02,z,.118,.138,.073,edge);
+        roll(x,y,side*1.395,.035,.17,dark);
+      }
       m.motion([1,x,y,-3],()=>{
         roll(x,y,0,.18,2.64,edge);
         box(x,y,1.325,.28,.032,.015,light);

@@ -117,11 +117,21 @@ window.recorrido3D=(()=>{
   function loadedRod(m,x,y,detail,close=false){
     const r=.023;
     m.ring([x,y,0],[[-1.19,0],[-1.19,r],[1.19,r],[1.19,0]],edge,close?32:detail?8:5,.25);
-    const strands=detail?16:12,per=strands/4;
-    const radius=detail?.009:.012, arc=close?12:detail?4:2, sides=close?8:3;
+    // Densidad didáctica, 2,5 veces las 16 hebras de la primera vista de detalle.
+    const strands=40,per=strands/4;
+    const radius=close?.0044:.0054, arc=close?12:detail?4:2, sides=close?8:3;
     for(let i=0;i<strands;i++){
-      const z=-1.04+Math.floor(i/per)*.56+(i%per)*.40/(per-1);
+      const z=-1.08+Math.floor(i/per)*.56+(i%per)*.48/(per-1);
       const bottom=y-.64+(i%3)*.003;
+      if(!detail){
+        // En la línea completa se simplifica la sección, sin suprimir hebras.
+        const strip=(a,b,c,d)=>m.face([[a,b,z-.006],[c,d,z-.006],[c,d,z+.006],[a,b,z+.006]],i%2?gold:straw);
+        for(const s of [-1,1]){
+          strip(x+s*.029,bottom,x+s*.029,y);
+          strip(x+s*.029,y,x,y+.034);
+        }
+        continue;
+      }
       const section=(angle,dy)=>Array.from({length:sides},(_,k)=>{
         const a=tau*k/sides,dist=(r+radius)/Math.cos(Math.PI/(2*arc))+radius*Math.cos(a);
         return [x+dist*Math.cos(angle),dy+dist*Math.sin(angle),z+radius*Math.sin(a)];
@@ -278,7 +288,13 @@ window.recorrido3D=(()=>{
     m.box([x,y,z],[.034,.035,width+.079],rail);
     for(let j=0;j<count;j++){
       const p=z+width*((j+.5)/count-.5);
-      m.box([x,y-length/2-.015,p],[.027,length,width*.62/count],j%3?straw:gold);
+      const shade=j%3?straw:gold;
+      // Dos tramos por hebra, a ambos lados del eje de la caña.
+      for(const side of [-1,1]){
+        const a=x+side*.018,b=y-length-.015;
+        m.face([[a,y,p-.006],[a,b,p-.006],[a,b,p+.006],[a,y,p+.006]],shade);
+        m.face([[a-.004,y,p],[a-.004,b,p],[a+.004,b,p],[a+.004,y,p]],shade);
+      }
     }
   }
 
@@ -355,7 +371,7 @@ window.recorrido3D=(()=>{
       const count=Math.max(2,Math.round(w/(detail?.118:.181)));
       for(let i=0;i<count;i++){
         const ax=f.x+w*((i+.5)/count-.5);
-        curtain(m,ax,base+level.rod,side*.643,.96,level.pasta,detail?18:8);
+        curtain(m,ax,base+level.rod,side*.643,.96,level.pasta,20);
       }
     }));
   }

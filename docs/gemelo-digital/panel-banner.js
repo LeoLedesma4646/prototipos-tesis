@@ -11,8 +11,95 @@ globalThis.panelBanner=(()=>{
   const rows=new Map();
   let plan,notify,line;
   const measured={},additional=new Map();
+  const {scopes,pilotMode,estimate}=globalThis.redBanner;
+  const addFields=new Map();
+  let activeQuote,quotes,exportRows;
+  function syncScope(byProfile){
+    const scope=item("scope"),prof=item("profile");
+    if(byProfile&&pilotMode(prof.value))scope.value="pilot";
+    if(byProfile&&!pilotMode(prof.value)&&scope.value==="pilot")scope.value="sec";
+    const one=scope.value==="pilot";
+    if(one!==pilotMode(prof.value))prof.value=one?(prof.value==="base"?"single":"pilot"):(prof.value==="single"?"base":"plus");
+    for(const opt of prof.options)opt.hidden=one!==pilotMode(opt.value);
+    item("pilot").disabled=!one&&prof.value!=="plus";
+    item("view").dataset.scope=one?"sec":scope.value;
+    item("pilot-only").hidden=!one;
+  }
+  function refreshBudget(config,invalid){
+    const scope=item("scope").value;
+    const list=[];
+    for(const s of Object.keys(scopes)){
+      for(const mode of Object.keys(profiles)){
+        if((s==="pilot")!==pilotMode(mode))continue;
+        list.push(estimate({...config,profile:mode},s,measured));
+      }
+    }
+    quotes=list;
+    const q=activeQuote=list.find(q=>q.scope===scope&&q.profile===config.profile);
+    const extInvalid=[...additional.values()].some(o=>!o.row.hidden&&!o.input.validity.valid&&!o.input.dataset.uid.startsWith("AC-")&&(scope==="general"||scope==="presec"&&o.input.dataset.uid.startsWith("PS-")));
+    const bad=invalid||extInvalid;
+    const price=v=>v==null?"Pendiente":"USD "+dollars(v);
+    const cells=item("cost-table");cells.replaceChildren();
+    const head=["Alcance","Cobertura","Motores","Sensores","Maestros","Libres","Equipos USD","M12 USD","Parcial USD"];
+    const comparison=list.map(a=>{
+      const values=[scopes[a.scope],profiles[a.profile],a.motors,a.ports.length,a.masters,a.spares,a.equip,a.patch,a.subtotal];
+      const choose=node("button",profiles[a.profile]);choose.type="button";choose.className="quote-option";
+      choose.setAttribute("aria-pressed",String(a===q));
+      choose.setAttribute("aria-label",scopes[a.scope]+" · "+profiles[a.profile]);
+      choose.onclick=()=>{item("scope").value=a.scope;item("profile").value=a.profile;item("scope").dispatchEvent(new Event("change"));};
+      const row=addRow(cells,[values[0],choose,...values.slice(2,6),...values.slice(6).map(d=>invalid||a===q&&bad?"Revisar":d===null?"Pendiente":dollars(d))]);
+      row.classList.toggle("net-custom",a===q);
+      return values.map(v=>v===null?"Pendiente":v);
+    });
+    const extraBody=item("extra-list");
+    for(const {row} of addFields.values())row.hidden=true;
+    let open=0,additionalUSD=0,wrong=false;
+    const optional=[];
+    for(const [key,label,units] of q.extras){
+      const k=key==="switch"?key+(q.net.switchPorts>8?16:8):["other","source"].includes(key)?key+"-"+scope+"-"+q.profile:key;
+      if(!addFields.has(k)){
+        const input=node("input");Object.assign(input,{type:"number",min:"0",step:"any",placeholder:"Por cotizar"});
+        input.dataset.unit=k;input.setAttribute("aria-label","USD · "+label);
+        const row=addRow(extraBody,[label,"",input,""]);
+        input.oninput=()=>refresh(false);
+        addFields.set(k,{row,input});
+      }
+      const {row,input}=addFields.get(k);row.hidden=false;row.cells[1].textContent=fmt(units,3);
+      const ok=input.validity.valid&&Number.isFinite(input.valueAsNumber);
+      wrong||=!input.validity.valid;
+      const usd=ok?Math.round(units*input.valueAsNumber*100)/100:null;
+      if(ok)additionalUSD+=usd;else open++;
+      row.cells[3].textContent=price(usd);
+      optional.push([label,units,ok?input.valueAsNumber:"",usd??"Pendiente"]);
+    }
+    const combined=q.subtotal==null?null:Math.round((q.subtotal+additionalUSD)*100)/100;
+    const invalidInput=bad||wrong;
+    item("quote-export").disabled=invalidInput;
+    item("quote-detail").replaceChildren();
+    const parts=q.items.map(([label,qty,unit])=>{
+      const amount=Number.isFinite(unit)?Math.round(qty*unit*100)/100:null;
+      addRow(item("quote-detail"),[label,qty,price(unit),price(amount)]);
+      return [label,qty,unit??"",amount??"Pendiente"];
+    });
+    item("quote-total").textContent=invalidInput?"Revisa las entradas":combined===null?"Cotización pendiente":price(combined);
+    item("quote-status").textContent=invalidInput?"Corrige los valores marcados.":q.pending?
+      q.pending+" rutas sin precio o sin extensión apta. "+(q.long?"Hay "+q.long+" que superan 20 m.":"Revisa las longitudes y precios M12."):
+      open?"Subtotal con precios disponibles. Faltan "+open+" partidas opcionales.":"Total de las partidas ingresadas.";
+    item("quote-info").textContent=fmt(q.io,2)+" m de IO-Link con reserva · "+fmt(q.eth,2)+" m de Ethernet · "+fmt(q.dc,2)+" m de 24 V · "+q.net.switchPorts+
+      " puertos de switch."+(q.count?" Dos puertos IO-Link se reservan para el acumulador. Los dos detectores y sus cables se cotizan aparte.":"");
+    item("summary").replaceChildren(card("Motores",q.motors),card("Sensores",q.ports.length),card("Maestros",q.masters),
+      card("Puertos libres",q.spares),card("Equipos",bad?"Revisar":price(q.equip)),card("Extensiones M12",bad?"Revisar":price(q.patch)));
+    exportRows=[["Presupuesto referencial · USD",scopes[scope],profiles[q.profile]],["Piloto",config.pilot,"Topología del secador",config.topology,"Enlace",config.uplink,"Pasarela",config.edge?"Sí":"No"],
+      ["Puntos de vibración",q.ports.length,"Motores",q.motors,"Maestros",q.masters,"Puertos reservados para conteo",q.count],
+      ["Partida","Cantidad","Precio unitario USD","Importe USD"],...parts,["Equipos y M12","","",q.subtotal??"Pendiente"],
+      ...optional,["Importe con precios disponibles","","",combined??"Pendiente"],["Pendientes",open,"Rutas sin cotizar",q.pending],
+      ["Solo vibración. No incluye sensores de conteo, lazos ambientales ni gastos no ingresados."],[],head,...comparison,[],
+      ["Motor","Apoyo","Maestro","Puerto","Ruta m","Con reserva m","M12 m","Estado"],
+      ...q.ports.map(p=>[p.motor,p.side,p.master,p.port,p.raw,p.required,p.stock??"",p.message])];
+  }
   function extension(){
-    line=globalThis.redBanner.extend(plan,measured);
+    const lineBase=pilotMode(plan.cfg.profile)?calculate({...plan.cfg,profile:"base"}):plan;
+    line=globalThis.redBanner.extend(lineBase,measured);
     const {points,links,feeds}=line;
     const sum=rows=>fmt(rows.reduce((s,r)=>s+r.length,0));
     const long=points.filter(p=>p.state==="long").length;
@@ -20,25 +107,27 @@ globalThis.panelBanner=(()=>{
       " maestros en la línea con este perfil. Switch central con "+line.switchPorts+" puertos ocupados. "+
       (line.switchPorts>8?"Prever un switch de 16 puertos. ":"")+
       "La ampliación añade "+fmt(points.reduce((s,p)=>s+p.required,0))+" m de ramales IO-Link con reserva, "+sum(links)+" m de Ethernet y "+sum(feeds)+" m de alimentación de 24 V.";
+    for(const {row} of additional.values())row.hidden=true;
     for(const p of points){
-      if(!additional.has(p.uid)){
+      if(!additional.has(p.key)){
         const input=node("input");input.type="number";input.min=".01";input.step="any";
-        input.setAttribute("aria-label","Ruta medida de "+p.uid+" en metros");
+        input.dataset.uid=p.uid;input.setAttribute("aria-label","Ruta medida de "+p.uid+" en metros");
         const row=addRow(item("ext-ports"),[p.uid,p.master,"P"+p.port,input,"",""]);
         input.addEventListener("input",()=>{
-          if(input.validity.valid&&input.valueAsNumber>0)measured[p.uid]=input.valueAsNumber;
-          else delete measured[p.uid];
-          extension();notify(plan,"meters");
+          if(input.validity.valid&&input.valueAsNumber>0)measured[p.key]=input.valueAsNumber;
+          else delete measured[p.key];
+          notify(refresh(false),"meters");
         });
-        additional.set(p.uid,{input,row});
+        additional.set(p.key,{input,row});
       }
-      const {input,row}=additional.get(p.uid);
+      const {input,row}=additional.get(p.key);
+      row.hidden=false;
       input.placeholder=fmt(p.raw);input.setAttribute("aria-invalid",String(!input.validity.valid));
       row.cells[4].textContent=fmt(p.required)+" m";
       row.cells[5].textContent=input.validity.valid?p.message:"Revisar medida";
       row.classList.toggle("net-custom",p.measured);
     }
-    const bad=[...additional.values()].some(x=>!x.input.validity.valid);
+    const bad=[...additional.values()].some(x=>!x.row.hidden&&!x.input.validity.valid);
     item("ext-status").textContent=[bad?"Hay medidas inválidas. Se muestra la estimación.":"",
       long?long+" ramales exceden 20 m. Reubica el maestro.":"",
       links.some(x=>x.length>100)?"Revisar troncales Ethernet de más de 100 m.":"",
@@ -141,10 +230,7 @@ globalThis.panelBanner=(()=>{
     item("length-alert").textContent=message;
     item("length-alert").hidden=!message;
     item("export").disabled=!!invalid;
-    item("summary").replaceChildren(
-      card("Motores cubiertos",b.motors+" / "+locations.length),card("Sensores",b.ports.length),
-      card("Maestros de 8 puertos",count),card("Puertos libres",b.spares),
-      card("Carga a 24 V",fmt(b.amps)+" A"),card("Equipos y M12",invalid?"Revisar":b.subtotal===null?"Por cotizar":"USD "+dollars(b.subtotal)));
+    refreshBudget(config,!!invalid);
     const schedule=b.ports.filter(p=>p.state==="ok");
     const ordered=Object.entries(b.counts).map(([k,v])=>v+" × "+k+" m").join(" + ");
     const orderTxt=schedule.length?ordered+" = "+b.ordered+" m en "+schedule.length+" extensiones estándar. ":"";
@@ -176,14 +262,7 @@ globalThis.panelBanner=(()=>{
     trunk.replaceChildren();
     b.masters.forEach((m,i)=>addRow(trunk,[m.id,m.ports.length+"/8",m.network.from,m.network.kind,
       b.invalidFeed?"Revisar":fmt(m.network.length),b.invalidFeed?"Revisar":fmt(b.feeders[i].length),fmt(m.amps)]));
-    const table=item("cost-table");
-    table.replaceChildren();
-    for(const [profile,title] of Object.entries(profiles)){
-      const d=calculate({...config,profile});
-      const row=addRow(table,[title,d.ports.length,d.masters.length,d.spares,invalid?"Revisar":dollars(d.eqCost),
-        invalid?"Revisar":d.missing?"Pendiente":dollars(d.patchCost),invalid?"Revisar":dollars(d.subtotal)]);
-      row.classList.toggle("net-custom",profile===config.profile);
-    }
+
     item("costs").classList.toggle("invalid-values",!!bad.length);
     return plan;
   }
@@ -216,6 +295,12 @@ globalThis.panelBanner=(()=>{
     notify=onChange;
     const query=new URLSearchParams(location.search);
     for(const id of locations)item("pilot").add(new Option(id,id));
+    item("scope").value=Object.hasOwn(scopes,query.get("alcance"))?query.get("alcance"):query.get("vista")==="presec"?"presec":"sec";
+    item("scope").addEventListener("change",()=>{
+      syncScope(false);
+      onChange(refresh(true,show),"scope");
+    });
+    item("quote-export").onclick=()=>save(exportRows,"presupuesto-"+activeQuote.scope+"-"+activeQuote.profile+".csv");
     const values={profile:"cobertura",pilot:"piloto",topology:"red",uplink:"enlace",edge:"pasarela"};
     for(const name of choices){
       const value=query.get(values[name]);
@@ -224,12 +309,12 @@ globalThis.panelBanner=(()=>{
       else field.value=name==="edge"?"no":defaults[name];
       field.addEventListener("change",()=>{
         metrics.uplinkMetres.disabled=item("uplink").value==="wifi";
-        item("pilot").disabled=!["plus","pilot"].includes(item("profile").value);
+        syncScope(name==="profile");
         onChange(refresh(true,show),name);
       });
     }
     metrics.uplinkMetres.disabled=item("uplink").value==="wifi";
-    item("pilot").disabled=!["plus","pilot"].includes(item("profile").value);
+    syncScope(query.has("cobertura"));
     for(const field of Object.values(metrics))field.addEventListener("input",()=>onChange(refresh(false),"meters"));
     for(const key of ["sensor","master",...sizes]){
       const label=node("label",key==="sensor"?"Sensor":key==="master"?"Maestro":"M12 de "+key+" m");
@@ -248,5 +333,5 @@ globalThis.panelBanner=(()=>{
     });
     return refresh(true,show);
   }
-  return {init,get plan(){return plan;},get line(){return line;}};
+  return {init,get plan(){return plan;},get line(){return line;},get combined(){return globalThis.redBanner.extend(pilotMode(plan.cfg.profile)?calculate({...plan.cfg,profile:"base"}):plan,measured,"presec");},get budget(){return activeQuote;},get quotes(){return quotes;}};
 })();

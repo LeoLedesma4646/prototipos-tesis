@@ -177,8 +177,8 @@ const legacy=el("legacy-mode");
 const isNet=()=>Object.hasOwn(installation.layers,plantLayer.value);
 const dryerView=()=>["sec","piso"].includes(currentFrame);
 const stockView=()=>["acumulado","corte"].includes(currentFrame);
-const hasSec=()=>dryerView()||stockView()||["general","pre","hu","en","clima"].includes(currentFrame);
-const netPlan=()=>dryerView()?banner.plan:banner.line;
+const hasSec=()=>dryerView()||stockView()||["general","presec","pre","hu","en","clima"].includes(currentFrame);
+const netPlan=()=>dryerView()?banner.plan:currentFrame==="presec"?banner.combined :banner.line;
 const wiring=()=>hasSec()&&!legacy.checked&&(isNet()||allWiring.checked);
 const thermalLayer=()=>["serpentin","canas","retorno","extraccion","humedad","ambiente"].includes(plantLayer.value);
 const motorLayer=()=>plantLayer.value==="ventilador"||legacy.checked&&plantLayer.value==="sensores";
@@ -187,7 +187,7 @@ for(const [key,title] of [["serpentin","Baterías"],["canas","Cañas y pasta"],[
 function ensureSec(id){
   if(!dryerView()&&!(currentFrame==="general"&&area.value.match(/^[123]$/)))return;
   const cfg=banner.plan.cfg;
-  const chosen=cfg.profile==="pilot"?cfg.pilot:id||(/^[123]$/.test(area.value)?fanId.value:cfg.pilot);
+  const chosen=redBanner.pilotMode(cfg.profile)&&dryerView()?cfg.pilot:id||(/^[123]$/.test(area.value)?fanId.value:cfg.pilot);
   if(fanId.value!==chosen){area.value=fansById.get(chosen).group.area;setFans(chosen);}
 }
 function showNet(type,id,scroll=true){
@@ -204,13 +204,15 @@ function showNet(type,id,scroll=true){
 }
 function syncNet(){
   const on=wiring(),type=plantLayer.value;
+  el("dimension-toggle").hidden=on||!!type||!trieste3D.notes[currentFrame];
+  el("control-wires-toggle").hidden=on||!!type||!["general","fig72","hu","en","clima"].includes(currentFrame);
   el("net-tools").hidden=el("banner-key").hidden=!on;
   el("legacy-flag").hidden=!legacy.checked;
   for(const btn of document.querySelectorAll("[data-network]"))btn.setAttribute("aria-pressed",String(on&&(btn.id==="net-start"||btn.dataset.network===(type||"red"))));
   const hide=on&&isNet()&&isolateLayer.checked;
   el("pasta-toggle").hidden=hide||!(canWire()||stockView()||currentFrame==="air");
   el("net-tools").querySelector('[data-network="ruta"]').hidden=stockView();
-  el("b-tune").href=dryerView()?"#banner-panel":"#line-panel";
+  el("b-tune").href="#banner-panel";
   el("open-toggle").hidden=hide||!canWire()||thermalLayer()||motorLayer()||plantLayer.value==="motores";
   el("panels-toggle").hidden=on||!canWire()||currentFrame==="piso";
   el("route-toggle").hidden=on||external()||(!stockView()&&!visibleGroups().length&&!!layout.step(currentFrame)&&currentFrame!=="air");
@@ -227,7 +229,7 @@ function syncNet(){
     ethernet:plan.cfg.topology==="star"?"Cada maestro llega al switch por su propio cable.":"Los enlaces entre pisos comparten el tramo de salida al switch.",
     salida:plan.cfg.edge?"Pasarela local con almacenamiento y publicación MQTT/TLS.":"Los maestros asumen la función de pasarela. Switch y enlace a la nube, sin pasarela adicional.",
     ruta:points.map(p=>p.uid+" → "+p.master+" / P"+p.port).join(" · ")+" → Switch OT → "+(plan.cfg.edge?"Pasarela → ":"")+"Nube"};
-  const suffix=currentFrame==="piso"?"Piso "+area.value:layout.step(currentFrame)?.name||layout.scope(currentFrame)?.[1]||"Línea completa";
+  const suffix=currentFrame==="presec"?"Secado y presecado":currentFrame==="piso"?"Piso "+area.value:layout.step(currentFrame)?.name||layout.scope(currentFrame)?.[1]||"Línea completa";
   el("scope-label").textContent=suffix+" · "+(installation.layers[type]||"Red IoT");
   const count=points.filter(p=>p.count).length;
   const countText=count?" (incluye "+count+" de paso)":"";
@@ -243,13 +245,18 @@ function plant(currentId) {
   };
   const assignment=network.routes.get(currentId);
   if(external()) {
+    el("dimension-note").hidden=true;
     drawCabinets(model,assignment,cable,currentFrame);
     return model;
   }
   const {fan,group}=fansById.get(currentId);
   const {x,y,z}=fan;
-  const flags={frame:currentFrame,area:area.value,currentId,layer:plantLayer.value,arrow:route,
-    labels:el("show-labels").checked&&!plantLayer.value,travel:el("show-route").checked&&!plantLayer.value,
+  const dimensions=el("show-dimensions").checked&&!el("dimension-toggle").hidden;
+  el("dimension-note").hidden=!dimensions;
+  el("dimension-note").textContent=dimensions?trieste3D.notes[currentFrame]:"";
+  const flags={frame:currentFrame,area:area.value,currentId,layer:plantLayer.value,arrow:route,dimensions,
+    controlWires:plantLayer.value==="ambiente"||(!plantLayer.value&&el("control-wires").checked)||wiring()&&["red","cables",""].includes(plantLayer.value),
+    labels:el("show-labels").checked&&!plantLayer.value&&!dimensions,travel:el("show-route").checked&&!plantLayer.value,
     open:el("open-chamber").checked&&currentFrame!=="air"&&!thermalLayer(),
     pasta:!el("hide-pasta").checked,motors:true,panels:el("show-panels").checked&&!plantLayer.value&&currentFrame!=="piso"};
   if(wiring()){
@@ -368,6 +375,11 @@ function deviceDetail(id,route) {
   if(id.startsWith("banco-"))return ["Nivel "+id.slice(6),"Carriles de movimiento independiente. Los haces de pasta ilustran ocupación variable. El inventario real requiere registrar entradas y salidas por nivel.","Acumulador · N"+id.slice(6),"Reserva temporal de cañas"];
   if(id==="carga"||id==="descarga")return [id==="carga"?"Elevador de carga":"Elevador de descarga","Transferencia propuesta entre el transporte de cañas y los seis niveles. Verificar mecanismo y accionamiento en planta."];
   const descriptions={
+    silos:["Dosificación de sémola","Los extractores alimentan la mezcla en seco. La válvula rotativa entrega la sémola al circuito neumático. Los silos se muestran a escala reducida.","Trieste · Figura 91","Alimentación de la prensa"],
+    cpl5:["CPL 5K","Ruta de 5 kg a 10 paquetes por minuto. La agrupación final se hace a mano.","Trieste · Figura 81","Envasado para hostelería"],
+    cajas:["Agrupación y encajado","La segunda agrupadora incluye encajadora y precintadora. Su referencia es de 12 cajas por minuto.","Trieste · Figura 81","Empaque secundario"],
+    ciclon:["Ciclón de alimentación","La sémola cae a la prensa y el aire con polvo sigue hacia un filtro de mangas y un ventilador común a cuatro líneas.","Trieste · § 7.2.8.4","Separación de aire y sémola"],
+    separador:["Módulo de separación","La figura 72 lo sitúa entre el presecador y el TAS. Se representa con 1 m de largo y dos pasos de cañas. Sus dimensiones y mecanismos requieren verificación.","Figura 72 · Equipo 4","Transición entre cámaras"],
     extractor:["Extracción de humedad","Cada zona de presecado tiene una toma con compuerta. El colector conduce el aire al extractor auxiliar, fuera del conteo de 50 unidades.","Extracción central","Control de humedad en presecado"],
     "control-hu":["Temperatura y humedad del humidificador","Dos sondas T y HR se conectan al control local de la válvula de humidificación. La tecnología de aporte de agua queda por verificar.","Control HU","Regulación de humedad"],
     "control-en":["Temperatura y humedad del enfriador","Dos sondas T y HR se conectan al control local del circuito frío. El lazo es independiente del humidificador.","Control EN","Regulación de enfriado"],
@@ -437,6 +449,7 @@ function select(id) {
   el("air-key").hidden=currentFrame!=="air"||!el("show-route").checked||!!plantLayer.value;
   el("wire-key").hidden=!(legacy.checked&&canWire()&&allWiring.checked||external());
   const url=new URL(location.href);
+  url.searchParams.set("alcance",el("b-scope").value);
   const located=!el("location-tools").hidden;
   url.searchParams.delete("hum");
   url.searchParams.set("vista",currentFrame);
@@ -455,16 +468,18 @@ function select(id) {
   const section=layout.scope(currentFrame);
   const details={
     general:["Línea completa","Sigue la pasta desde el cernido hasta la paleta. Pulsa una etiqueta para aislar el área."],
-    inicio:["Preparación y formado","Cernido, dosificación y mezclado, amasado, prensado, extrusión y extendido sobre cañas."],
-    pre:["Presecado · 5 zonas","Cada zona tiene dos MV2 y dos MV2/3. Las cinco tomas descargan en un colector común. Selección actual · Zona "+route.fan.zone+" · "+route.fan.family+" · "+route.fan.id+"."],
-    sec:["Secador de tres pisos","24 motores y 48 turbinas en el modelo. Pulsa un piso para ver sus cuatro pares de motores."],
+    fig72:["Plano Pavan · Figura 72","Línea THT · 2 500 kg/h de espagueti de 1,7 mm · 5 h 30 min de proceso de diseño. Pulsa una cota para acercarte a la zona."],
+    inicio:["Prensa y mezcla","El ciclón se sitúa sobre la prensa PMP 218/2. La cuba elevada y la posición del husillo son aproximaciones. Pulsa una etiqueta para aislar el equipo."],
+    pre:["Presecado · 5 zonas","El modelo usa dos MV2 y dos MV2/3 por zona según el caso brasileño. Las cinco tomas descargan en un colector común. Selección actual · Zona "+route.fan.zone+" · "+route.fan.family+" · "+route.fan.id+"."],
+    presec:["Secado y presecado","20 motores en presecado y 24 en los tres pisos del secador."],
+    sec:["Secador de tres pisos","TAS de 14 × 2,5 m. El modelo propone 24 motores y 48 turbinas. Pulsa un piso para ver sus cuatro pares de motores."],
     piso:["Un piso del secador","Cuatro pares de motores a lo largo del piso. Cada par tiene dos motores a lo ancho y cuatro turbinas."],
     clima:["Dos cámaras independientes","Primero se regula la humedad y después se enfría la pasta. Selecciona una etiqueta para aislar la cámara."],
     hu:["Humidificado","Dos motores propuestos y cuatro turbinas. Las boquillas y el control de humedad son ilustrativos."],
     en:["Enfriado","Cuatro motores de referencia impulsan aire por baterías de agua fría. Las sondas de entrada y salida pertenecen a este recinto."],
     acumulado:["Acumulador de cañas","Seis niveles independientes · 15 × 2,5 × 5,5 m según la figura 80. Activa Recorrido para seguir una caña por el nivel 3 o Red IoT para ver los dos detectores."],
     corte:["Acumulado y corte","Las cañas esperan en seis niveles. La descarga alimenta el peinado y la sierra antes de envasar."],
-    empaque:["Envasado y despacho","Envasado, presión, detección de metal, peso, enfardelado, verificación del empaque y empaletado."],
+    empaque:["Envasado y despacho","Figura 81 · Cuatro CPL 85, una CPL 5K y dos rutas de agrupación. Activa Recorrido para seguir las cintas. La distribución es esquemática."],
     air:["Corte transversal · "+locationFor(area.value),(route.section.group.paired?"Dos motores y cuatro descargas hacia abajo. ":"Cada turbina descarga hacia abajo. ")+(area.value==="hu"?"Distribución de humedad":area.value==="en"?"Batería de agua fría":"Batería de agua caliente")+" sobre las cañas. "+(route.section.group.paired?"Retornos propuestos por el centro y los laterales.":"Retorno lateral propuesto.")],
     io:["Gabinete de zona · "+route.section.key,"Diseño de instrumentación ilustrativo para "+locationFor(area.value).toLowerCase()+"."],
     central:["Gabinete central","Red de referencia, con pasarelas y equipos de control sujetos a verificación."],
@@ -508,7 +523,7 @@ elements.forEach(([id,name],i)=>{
 });
 const frames=[...document.querySelectorAll("[data-frame]")];
 const stages=el("stage-select");
-const available=id=>["general","piso","air","io","central"].includes(id)||layout.step(id)||layout.scope(id);
+const available=id=>["general","fig72","presec","piso","air","io","central"].includes(id)||layout.step(id)||layout.scope(id);
 const groupOf=id=>fansById.get(id).group;
 function focusCabinet() {
   const central=currentFrame==="central";
@@ -531,6 +546,10 @@ function frame(name) {
   else if(external())legacy.checked=false;
   resetInspector();
   currentFrame=name;
+  el("control-wires").checked=false;
+  if(el("show-dimensions").checked)el("show-labels").checked=true;
+  el("show-dimensions").checked=name==="fig72";
+  if(name==="fig72")el("show-labels").checked=false;
   plantLayer.value="";
   isolateLayer.checked=false;
   const groups=external()||name==="air"?fanGroups:name==="piso"?layout.viewGroups("sec",area.value):visibleGroups();
@@ -593,7 +612,7 @@ function setLayer(){
   select(active);
 }
 function changeLocation(){
-  if(wiring()&&(isNet()||banner.plan.cfg.profile==="pilot"))ensureSec();
+  if(wiring()&&(isNet()||redBanner.pilotMode(banner.plan.cfg.profile)))ensureSec();
   applyLayer();
   resetInspector();
   focusSelectedFrame();
@@ -601,7 +620,9 @@ function changeLocation(){
 }
 area.addEventListener("change",()=>{setFans();changeLocation();});
 fanId.addEventListener("change",changeLocation);
-for(const id of ["show-labels","show-route","hide-pasta","all-wiring","show-panels","open-chamber"])el(id).addEventListener("change",()=>{
+for(const id of ["show-labels","control-wires","show-dimensions","show-route","hide-pasta","all-wiring","show-panels","open-chamber"])el(id).addEventListener("change",()=>{
+  if(id==="show-dimensions")el("show-labels").checked=!el(id).checked;
+  if(id==="show-labels"&&el(id).checked)el("show-dimensions").checked=false;
   if(id==="open-chamber"&&el(id).checked)el("show-panels").checked=false;
   if(id==="show-panels"&&el(id).checked)el("open-chamber").checked=false;
   if(id==="show-panels"&&el(id).checked&&plantLayer.value){plantLayer.value="";setLayer();return;}
@@ -614,6 +635,15 @@ for(const id of ["show-labels","show-route","hide-pasta","all-wiring","show-pane
 plantLayer.addEventListener("change",setLayer);
 isolateLayer.addEventListener("change",()=>{applyLayer();focusSelectedFrame();select(active);});
 frames.forEach(button=>button.addEventListener("click",()=>frame(button.dataset.frame)));
+for(const control of document.querySelectorAll("[data-visit]"))control.addEventListener("click",()=>{
+  frame(control.dataset.visit);
+  if(trieste3D.notes[currentFrame]&&currentFrame!=="inicio"){
+    el("show-dimensions").checked=true;
+    el("show-labels").checked=false;
+    select("");
+  }
+  canvas.closest(".viewer-panel").scrollIntoView({block:"start"});
+});
 for(const [id,label,a,b] of layout.blocks){
   const group=document.createElement("optgroup");
   group.label=label;
@@ -748,7 +778,11 @@ let initialized=false;
 banner.init((plan,key)=>{
   if(!initialized)return;
   if(wiring()){
-    if(key==="pilot"||plan.cfg.profile==="pilot")ensureSec(plan.cfg.pilot);
+    if(key==="scope"||key==="profile"&&redBanner.pilotMode(plan.cfg.profile)){
+      const target=el("b-view").dataset.scope;
+      if(target!==currentFrame){frame(target);showNet("red",undefined,false);return;}
+    }
+    if(key==="pilot"||redBanner.pilotMode(plan.cfg.profile))ensureSec(plan.cfg.pilot);
     resetInspector();focusSelectedFrame();select("");
   }
 },showNet);
@@ -771,7 +805,7 @@ el("b-tune").addEventListener("click",async event=>{
   if(document.fullscreenElement||canvas.closest(".expanded-view")){
     event.preventDefault();
     if(document.fullscreenElement)await document.exitFullscreen();else el("fullscreen").click();
-    el(dryerView()?"banner-panel":"line-panel").scrollIntoView();
+    el("banner-panel").scrollIntoView();
   }
 });
 renderMetering();

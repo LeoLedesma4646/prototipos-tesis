@@ -5,7 +5,9 @@ globalThis.redBanner=(()=>{
   const floors=globalThis.plantaCableado.groups.filter(g=>/^S[1-3]$/.test(g.key));
   const locations=floors.flatMap(g=>g.fans.map(f=>f.id));
   const sizes=[1,2,3,4,5,10,15];
-  const profiles={pilot:"Solo piloto",base:"Un apoyo por motor",plus:"Piloto con dos apoyos",dual:"Dos apoyos por motor"};
+  const profiles={single:"Piloto · 1 sensor",pilot:"Piloto · 2 sensores",base:"Uno por motor",plus:"Uno por motor + otro en piloto",dual:"Dos por motor"};
+  const scopes={pilot:"Motor piloto",sec:"Secador",presec:"Secador y presecado",general:"Línea completa"};
+  const pilotMode=p=>p==="single"||p==="pilot";
   const defaults={profile:"base",pilot:"SE-21",topology:"star",uplink:"lan",edge:false,
     pitch:3.5,cross:4.5,depth:3,feed:9,rise:3,uplinkMetres:15,margin:10,slack:.50,custom:{},
     prices:{sensor:349,master:707,5:49,10:64,15:79}};
@@ -24,7 +26,7 @@ globalThis.redBanner=(()=>{
     const cfg={...defaults,...options,prices:{...defaults.prices,...options.prices}};
     if(!locations.includes(cfg.pilot))cfg.pilot=defaults.pilot;
     if(!Object.hasOwn(profiles,cfg.profile))cfg.profile=defaults.profile;
-    const dual=cfg.profile==="dual",pilotOnly=cfg.profile==="pilot";
+    const dual=cfg.profile==="dual",pilotOnly=pilotMode(cfg.profile);
     const ports=[],masters=[],ethernet=[],feeders=[],counts={},motors=new Set();
     let patchCost=0,missing=0;
     for(const group of floors){
@@ -44,7 +46,7 @@ globalThis.redBanner=(()=>{
           const fan=group.fans[i];
           if(pilotOnly&&fan.id!==cfg.pilot)continue;
           motors.add(fan.id);
-          const two=dual||pilotOnly||cfg.profile==="plus"&&fan.id===cfg.pilot;
+          const two=dual||cfg.profile==="pilot"||cfg.profile==="plus"&&fan.id===cfg.pilot;
           for(const side of two?["I","D"]:["I"]){
             const slot=bank.indexOf(i);
             const port=pilotOnly?(side==="I"?1:2):dual?slot*2+(side==="I"?1:2):side==="I"?slot+1:5;
@@ -97,9 +99,10 @@ globalThis.redBanner=(()=>{
     }
     return links;
   }
-  // Ampliación al resto de la línea. Se mantiene independiente la cotización del secador.
-  function extend(base,measures={}){
+  // Los dos contadores se representan aparte de la cotización de vibración.
+  function extend(base,measures={},scope="general"){
     const {cfg}=base,{groups}=globalThis.plantaCableado;
+    const dual=cfg.profile==="dual";
     const rack=globalThis.recorrido3D.step("acumulado");
     const extra=[],points=[],feeds=[],links=[];
     const p=groups[0],hu=groups.find(g=>g.area==="hu"),en=groups.find(g=>g.area==="en");
@@ -107,15 +110,16 @@ globalThis.redBanner=(()=>{
     function add(id,zone,x,fans,run){
       const master={id,floor:0,zone,x,y:.98,z:1.99,ports:[],bank:0};
       extra.push(master);
-      fans.forEach((fan,i)=>{
-        const count=fan.id.startsWith("AC-"),uid=fan.id+(count?"":"-I");
+      const channels=fans.flatMap(f=>dual&&!f.id.startsWith("AC-")?[[f,"I"],[f,"D"]]:[[f,"I"]]);
+      channels.forEach(([fan,side],i)=>{
+        const count=fan.id.startsWith("AC-"),uid=fan.id+(count?"":"-"+side),key=(dual?"dos/":"uno/")+uid;
         const area=count?"acumulado":globalThis.plantaCableado.byId.get(fan.id).group.area;
-        const measured=Number.isFinite(measures[uid])&&measures[uid]>0;
-        const raw=measured?measures[uid]:n(count?1.28+Math.abs(x-fan.x):zone==="Presecado"?
-          cfg.cross+(fan.z<0?cfg.depth:0)+cfg.pitch*Math.abs(x-fan.x)/.7:cfg.cross+Math.abs(fan.x-x)*1.55);
+        const measured=Number.isFinite(measures[key])&&measures[key]>0;
+        const raw=measured?measures[key]:n(count?1.28+Math.abs(x-fan.x):zone==="Presecado"?
+          cfg.cross+(fan.z<0?cfg.depth:0)+Math.abs(x-fan.x):cfg.cross+Math.abs(fan.x-x));
         const required=allowance(raw,cfg);
         const spec=count?{stock:null,state:required>20?"long":"ok",message:required>20?"Reubicar el maestro":"Cable por definir"}:cableSpec(required);
-        const row={area,uid,fan,motor:fan.id,count,side:count?"":"I",master:id,port:i+1,measured,raw,required,...spec};
+        const row={area,uid,key,fan,motor:fan.id,count,side:count?"":side,master:id,port:i+1,measured,raw,required,...spec};
         master.ports.push(row);points.push(row);
       });
       const length=allowance(run,cfg);
@@ -123,15 +127,46 @@ globalThis.redBanner=(()=>{
       links.push(master.network);
       feeds.push({from:"PS-24",to:id,length});
     }
-    for(let i=0;i<3;i++){
-      const bank=p.fans.slice(i*8,i*8+8);
+    const perBank=dual?4:8;
+    for(let i=0;i<Math.ceil(p.fans.length/perBank);i++){
+      const bank=p.fans.slice(i*perBank,(i+1)*perBank);
       const x=(bank[0].x+bank.at(-1).x)/2;
-      add("MA-PS"+(i+1),"Presecado",x,bank,3+Math.abs(x+1.45)*cfg.pitch/.7);
+      add("MA-PS"+(i+1),"Presecado",x,bank,3+Math.abs(x+1.45));
     }
-    add("MA-FIN","Salida",en.right-.38,[...hu.fans,...en.fans,...counters],cfg.feed+16);
+    if(scope==="general"){
+      if(dual){
+        add("MA-HU","Humidificado y enfriado",hu.right,[...hu.fans,...en.fans.slice(0,2)],3+Math.abs(hu.right+1.45));
+        add("MA-FIN","Enfriado y conteo",en.right-.38,[...en.fans.slice(2),...counters],3+Math.abs(en.right-.38+1.45));
+      }else add("MA-FIN","Salida",en.right-.38,[...hu.fans,...en.fans,...counters],3+Math.abs(en.right-.38+1.45));
+    }
     return {...base,masters:[...base.masters,...extra],ports:[...base.ports,...points],switchPorts:base.switchPorts+extra.length,
       ethernet:[...base.ethernet,...links],feeders:[...base.feeders,...feeds],extra,points,feeds,links,
       cErrors:base.cErrors+points.filter(a=>a.state==="long").length};
   }
-  return {floors,locations,defaults,profiles,sizes,calculate,cableSpec,routeFor,extend};
+  // Un solo inventario para el presupuesto, los puertos y las rutas de cada escenario.
+  function estimate(options,scope,measures={}){
+    const profile=options.profile;
+    if(pilotMode(profile))scope="pilot";
+    const base=calculate(options);
+    const net=["presec","general"].includes(scope)?extend(base,measures,scope):base;
+    const ports=net.ports.filter(p=>!p.count),count=net.ports.length-ports.length;
+    const {prices}=net.cfg,counts={};
+    for(const p of ports)if(p.stock)counts[p.stock]=(counts[p.stock]||0)+1;
+    const masters=net.masters.length,motors=new Set(ports.map(p=>p.motor)).size;
+    const equip=money(ports.length*prices.sensor+masters*prices.master);
+    const pending=ports.filter(p=>!p.stock||!Number.isFinite(prices[p.stock])).length;
+    const patch=pending?null:money(ports.reduce((a,p)=>a+prices[p.stock],0));
+    const subtotal=pending?null:money(equip+patch);
+    const eth=n(total(net.ethernet,"length")+net.uplink+net.local),dc=total(net.feeders,"length");
+    const items=[["Sensor QM30VT3-KQP",ports.length,prices.sensor],["Maestro DXMR110-8K",masters,prices.master],
+      ...Object.entries(counts).map(([k,c])=>["M12 de "+k+" m",c,prices[k]])];
+    const extras=[["eth","Ethernet (m)",eth],["dc","Cable de 24 V (m)",dc],
+      ["power","Ramal protegido por maestro",masters],["switch","Switch de "+(net.switchPorts>8?16:8)+" puertos",1],
+      ["source","Fuente de 24 V",1],["mount","Montaje por punto",ports.length],
+      ["edge","Pasarela",+net.cfg.edge],["radio","Puente Wi-Fi",+(net.cfg.uplink==="wifi")],
+      ["other","Otros costos del alcance",1]].filter(v=>v[2]>0);
+    return {scope,profile,net,ports,count,masters,motors,spares:masters*8-ports.length-count,items,extras,
+      equip,patch,pending,subtotal,dc,eth,counts,io:total(ports,"required"),long:ports.filter(p=>p.state==="long").length};
+  }
+  return {floors,locations,defaults,profiles,scopes,pilotMode,sizes,calculate,cableSpec,routeFor,extend,estimate};
 })();

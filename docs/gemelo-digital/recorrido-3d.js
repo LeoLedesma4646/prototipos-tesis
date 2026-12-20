@@ -3,27 +3,27 @@
 window.recorrido3D=(()=>{
   const {groups,byId}=window.plantaCableado;
   const hu=groups.find(g=>g.area==="hu"),en=groups.find(g=>g.area==="en");
-  const rackStart=en.right+.15,rackEnd=rackStart+15;
+  const rackStart=en.right,rackEnd=rackStart+15;
   const shift=rackEnd+4-11.33;
-  const inlet=groups[0].left+5.35;
+  const head=window.trieste3D;
   const blocks=[
-    ["inicio","Preparación y formado",-11.2+inlet,-5.43+inlet],
+    ["inicio","Preparación y formado",-28.4,-14.15],
     ["pre","Presecado",groups[0].left,groups[0].right],
-    ["sec","Secador",-1.15,4.45],
+    ["sec","Secador",-1.15,12.85],
     ["clima","Humidificado y enfriado",hu.left,en.right],
     ["corte","Acumulado y corte",rackStart,rackEnd+4],
-    ["empaque","Envasado y despacho",11.4+shift,18.67+shift],
+    ["empaque","Envasado y despacho",11.4+shift,rackEnd+19],
   ];
   // El DOP contiene 19 etapas. El SIPOC también muestra el acumulado de cañas.
   const steps=[
-    ["cernido","Cernido",-11.2,-10.22,"La harina fortificada pasa por el tamiz antes de la mezcla."],
-    ["mezclado","Dosificación y mezclado",-10.22,-9.18,"Se dosifican harina y agua para formar una mezcla uniforme."],
-    ["amasado","Amasado",-9.18,-8.15,"El amasado da cohesión a la mezcla que entra en la prensa."],
-    ["prensa","Prensado",-8.15,-7.17,"El tornillo de la prensa comprime la masa y alimenta la matriz."],
-    ["extrusion","Extrusión y trafilado",-7.17,-6.48,"La matriz forma los hilos de pasta larga."],
-    ["extendido","Extendido",-6.48,-5.43,"La extendedora cuelga la pasta en cañas y separa las puntillas."],
+    ["cernido","Cernido",-28.4,-20.7,"El tamiz separa impurezas antes del transporte de sémola hacia la prensa."],
+    ["mezclado","Dosificación y mezclado",-20.65,-17.45,"El ciclón descarga sémola sobre la prensa. El agua y los recortes recuperados entran en la mezcla. La altura de la cuba es ilustrativa."],
+    ["amasado","Amasado",-19.2,-16.8,"La masa se homogeneiza antes de pasar al husillo. La posición de la cuba es orientativa."],
+    ["prensa","Prensado",-20.65,-16.25,"Prensa automática continua PMP 218/2. El husillo impulsa la masa hacia la matriz."],
+    ["extrusion","Extrusión y trafilado",-17.2,-15.9,"La matriz forma los hilos. El plano usa espagueti de 1,7 mm. El grosor de los hilos se exagera para verlos."],
+    ["extendido","Extendido",-16,-14.15,"La extendedora triple cuelga la pasta en cañas. Los recortes se trituran y vuelven a la mezcla."],
     ["pre","Presecado",groups[0].left,groups[0].right,"Cinco zonas con dos MV2 y dos MV2/3 en cada una. El aire caliente retira humedad superficial antes de la cámara principal."],
-    ["sec","Secado",-1.15,4.45,"En cada piso hay cuatro pares de motores. Cada par ocupa el ancho de la cámara y mueve cuatro turbinas sobre dos bandas de pasta."],
+    ["sec","Secado",-1.15,12.85,"En cada piso hay cuatro pares de motores. Cada par ocupa el ancho de la cámara y mueve cuatro turbinas sobre dos bandas de pasta."],
     ["hu","Humidificado",hu.left,hu.right,"El aire recircula sobre las cañas. Dos motores y la distribución de las boquillas son propuestas por validar."],
     ["en","Enfriado",en.left,en.right,"Cuatro conjuntos impulsan el aire a través de baterías frías antes de descargar las cañas al acumulador."],
     ["acumulado","Acumulador de cañas",rackStart,rackEnd,"Seis niveles independientes según la figura 80. La carga y descarga se realizan en extremos opuestos. La ocupación representada es ilustrativa."],
@@ -37,14 +37,14 @@ window.recorrido3D=(()=>{
     ["revision","Verificación del empaque",16.48,17.35,"Se revisa el fardo. Si corresponde, se devuelve a enfardelado."],
     ["paleta","Empaletado",17.35,18.67,"Se apilan los fardos en una paleta para el despacho."],
   ].map(([id,name,left,right,detail],i)=>{
-    if(i<6){left+=inlet;right+=inlet;}
+
     if(i>=13){left+=shift;right+=shift;}
     return {id,name,left,right,detail,index:i+1,x:(left+right)/2,width:right-left};
   });
   const step=id=>steps.find(item=>item.id===id);
   const scope=id=>blocks.find(b=>b[0]===id);
   const groupStep=g=>g.key.startsWith("S")?"sec":g.area;
-  const shown=(frame,id)=>frame==="general"||frame===id||frame==="piso"&&id==="sec"||
+  const shown=(frame,id)=>frame==="fig72"&&step(id).index>=2&&step(id).index<=10||frame==="presec"&&["pre","sec"].includes(id)||frame==="general"||frame===id||frame==="piso"&&id==="sec"||
     (scope(frame)&&step(id).x>=scope(frame)[2]&&step(id).x<=scope(frame)[3]);
   function viewGroups(frame,area){
     return groups.filter(g=>(shown(frame,groupStep(g)))&&(frame!=="piso"||area===g.area));
@@ -106,11 +106,11 @@ window.recorrido3D=(()=>{
     const levels=Array.from({length:6},(_,j)=>.89+j*.866);
     const guides=[a+.41,b-.41];
     for(const side of [-1,1]){
-      const z=side*1.22;
+      const z=side*1.195;
       for(let j=0;j<=5;j++){
         const px=a+.10+j*2.96;
         box(px,2.77,z,.14,5.41,.11,edge);
-        box(px,.065,z,.32,.13,.26,dark);
+        box(px,.065,z,.2,.13,.11,dark);
         if(detailed)box(px-.044,2.76,z+side*.06,.028,5.35,.018,light);
         if(side===1)box(px,5.42,0,.115,.13,2.49,rail);
       }
@@ -160,7 +160,7 @@ window.recorrido3D=(()=>{
     const {x,id,width:w}=s;
     const b=(a,y,z,l,h,d,c=steel)=>m.box([x+a,y,z],[l,h,d],c);
     const cyl=(a,y,z,r,d,c=steel)=>m.ring([x+a,y,z],[[-d/2,0],[-d/2,r],[d/2,r],[d/2,0]],c,32,.4);
-    const upright=(a,y,z,profile,c)=>m.loft(profile.map(([dy,r])=>Array.from({length:24},(_,i)=>[x+a+r*Math.cos(i*tau/24),y+dy,z+r*Math.sin(i*tau/24)])),c,.4);
+
     const stand=(h,d=1.52)=>{
       for(const dx of [-1,1])for(const dz of [-1,1]){
         b(dx*(w/2-.096),h/2,dz*(d/2-.06),.067,h,.067,rail);
@@ -185,50 +185,9 @@ window.recorrido3D=(()=>{
       for(let i=-w/2+.075;i<w/2;i+=.13)cyl(i,.741,0,.05,.88,steel);
       for(const z of [-.46,.46])b(0,.773,z,w,.067,.046,rail);
     };
-    if(id==="cernido"){
-      stand(.73);
-      upright(0,.75,0,[[0,.10],[.35,.10],[.67,.417],[1.67,.417],[1.8,.16],[1.81,0]],steel);
-      for(const y of [1.49,1.75,2.36])upright(0,y,0,[[0,.433],[.047,.433]],rail);
-      b(0,2.685,0,.193,.28,.19,rail);b(.20,2.79,0,.54,.115,.13,edge);
-      b(.26,1.03,0,.52,.16,.16,steel);panel(0,1,.77);
-    }else if(id==="mezclado"||id==="amasado"){
-      stand(.83);
-      b(0,1.13,0,w-.075,.53,1.34,steel);
-      b(0,1.40,0,w-.158,.04,1.21,flour);
-      for(const a of [-1,1]){
-        b(a*(w/2-.054),1.46,0,.042,.23,1.39,edge);
-        cyl(a*.218,1.4,0,.045,1.45,rail);
-        for(let z=-.5;z<=.51;z+=.24)b(a*.218,1.43,z,.22,.14,.056,rail);
-      }
-      cyl(0,1.12,.774,.16,.24,rail);
-      if(id==="mezclado"){
-        for(const a of [-.22,.22]) upright(a,1.67,0,[[0,.067],[.26,.067],[.47,.21],[.77,.21],[.79,0]],steel);
-        b(0,1.66,0,.76,.09,.24,rail);
-        for(const z of [-.5,.5])b(0,1.71,z,.084,.72,.072,edge);
-      }
-    }else if(id==="prensa"){
-      stand(.8);
-      b(0,1.14,0,w-.04,.53,.78,rail);
-      upright(-.14,1.35,0,[[0,.13],[.22,.13],[.48,.332],[.57,.332],[.57,.28]],light);
-      for(let i=-.42;i<.49;i+=.145)b(i,1.145,0,.074,.621,.91,steel);
-      panel(.09,1.09,.541);
-    }else if(id==="extrusion"||id==="extendido"){
-      stand(.37,2.52);
-      for(const z of [-1.19,1.19]){
-        b(0,1.05,z,w-.047,1.36,.14,steel);panel(0,1.26,z+.085);
-      }
-      if(id==="extrusion"){
-        b(0,1.628,0,w-.03,.38,2.42,edge);
-        b(0,1.399,0,w-.088,.095,2.26,dark);
-        for(let i=-1.05;i<1.07;i+=.052)b(.165,1.014,i,.035,.72,.021,gold);
-      } else {
-        for(const a of [-.28,.28])cyl(a,1.585,0,.137,2.31,edge);
-        for(const y of [.56,.92])cyl(.07,y,0,.092,2.26,rail);
-        for(const a of [-.33,-.14,.06,.26,.45])curtain(m,x+a,1.24,0,2.17,.61,14);
-        b(0,.435,0,w-.089,.062,2.22,flour);
-      }
-    }else if(id==="peinado"||id==="sierra"){
+    if(id==="peinado"||id==="sierra"){
       stand(.39,2.61);
+      for(const sign of [-1,1])b(0,.465,sign*1.58,w,.84,.54,steel);
       for(const z of [-1.237,1.237]){
         b(0,1.28,z,w,.091,.08,rail);
         for(const a of [-1,1])b(a*(w/2-.103),.859,z,.06,.915,.062,edge);
@@ -313,11 +272,11 @@ window.recorrido3D=(()=>{
     const cold=area==="en";
     const detail=opts.frame==="air"||opts.frame==="piso"||opts.frame==="pre";
     const b=(a,h,z,l,t,d,c)=>m.box([f.x+a,base+h,z*side],[l,t,d],c);
-    const portX=outlet.x*chamberScale,portZ=window.conjuntoSecador.fanDepth(outlet.depth,area==="pre")*chamberScale;
+    const portX=outlet.x*chamberScale,portZ=window.conjuntoSecador.fanDepth(outlet.depth,area==="pre")*chamberScale/g.depthScale;
     const mouth=level.axis+outlet.y*chamberScale;
     const roof=mouth-.023;
-    const width=w-.009,hole=.107,depth=area==="pre"?.151:.215;
-    const center=Math.abs(f.z),ports=g.paired?[center-portZ,center+portZ]:[portZ];
+    const width=w-.009,hole=.107,depth=(area==="pre"?.151:.215)/g.depthScale;
+    const center=Math.abs(f.z)/g.depthScale,ports=g.paired?[center-portZ,center+portZ]:[portZ];
     // Una abertura por descarga, alineada con la voluta de cada lado del motor.
     const xa=portX-hole/2,xb=portX+hole/2;
     const sheet=(start,end,z1,z2)=>b((start+end)/2,roof,(z1+z2)/2,end-start,.009,z2-z1,steel);
@@ -423,26 +382,33 @@ window.recorrido3D=(()=>{
         b(x,.827,1.483,.095,.072,.019,light);
         b(x,.827,1.211,.029,.03,.321,rail);
         b(x,.827,1.044,.045,.045,.091,dark);
-        m.path([[x,y+.908,1.42],[x,y+.956,1.42],[x,y+.956,cz],[cx+s*.087,y+.956,cz],[cx+s*.087,y+.81,cz]],teal,1.98);
+        if(opts.controlWires)m.path([[x,y+.908,1.42],[x,y+.956,1.42],[x,y+.956,cz],[cx+s*.087,y+.956,cz],[cx+s*.087,y+.81,cz]],teal,1.98);
         if(opts.labels&&opts.frame===g.area)
           m.label([x,y+.916,1.43],control,s<0?"T y HR · Entrada":"T y HR · Salida",s*.45,teal);
       }
-      if(g.area==="hu")m.path([[cx-.17,y+.475,cz],[cx-.17,y+.307,cz],[g.left+.065,y+.307,cz],[g.left+.065,y+.595,cz]],teal,1.85);
+      if(g.area==="hu"){
+        if(opts.controlWires)m.path([[cx-.17,y+.475,cz],[cx-.17,y+.307,cz],[g.left+.065,y+.307,cz],[g.left+.065,y+.595,cz]],teal,1.85);
+      }
       else{
         b(g.left+.076,.48,1.598,.113,.119,.108,blue);
         b(g.left+.076,.48,1.39,.033,.033,.432,blue);
-        m.path([[cx-.17,y+.475,cz],[g.left+.076,y+.475,cz]],teal,1.85);
+        if(opts.controlWires)m.path([[cx-.17,y+.475,cz],[g.left+.076,y+.475,cz]],teal,1.85);
       }
     }));
   }
   function chamber(m,g,opts){
     const {left,right,base:y,area,fans}=g;
     const x=(left+right)/2,w=right-left,id=groupStep(g),dry=id==="sec";
-    const isWhole=opts.frame==="general",cut=opts.frame==="air";
+    const isWhole=["fig72","general","presec"].includes(opts.frame),cut=opts.frame==="air";
     const full=cut||opts.frame==="piso"||opts.frame===id&&!dry||["hu","en"].includes(area)&&opts.frame==="clima";
     const b=(a,h,z,l,t,d,c=steel)=>m.box([a,y+h,z],[l,t,d],c);
     const columns=cut?1:dry?g.stations:area==="pre"?5:Math.max(2,Math.ceil(w/1.5));
-    const step=w/columns,pitch=g.stations>1?(w-(area==="pre"?0:.25))/g.stations:w;
+    const step=w/columns,pitch=g.stations>1?(w-(g.paired?0:.25))/g.stations:w;
+    // Se ajusta solo el bastidor. El eje de cada motor y el sensor conservan sus coordenadas físicas.
+    const root=m,k=g.depthScale;
+    if(dry)m={...root,
+      box:([x,y,z],[a,b,c],...rest)=>root.box([x,y,z*k],[a,b,c*k],...rest),
+      face:(points,...rest)=>root.face(points.map(([x,y,z])=>[x,y,z*k]),...rest)};
     m.identify(id,()=>{
       b(x,0,0,w,.069,3.03,steel);
       if(opts.panels)enclosure(m,g);
@@ -474,8 +440,7 @@ window.recorrido3D=(()=>{
           b(end,.716,0,.028,.543,2.96,area==="hu"?"#689c98":"#7496ad");
           b(end,.057,0,.028,.041,2.96,rail);
           for(const side of [-1,1])b(end,.249,side*1.345,.03,.394,.27,rail);
-          if(area==="hu"&&["general","clima"].includes(opts.frame))
-            for(const z of [-1.158,-.128,.128,1.158])b((en.left+right)/2,level.rod-.032,z,en.left-right,.03,.037,rail);
+
         }
       }
       if(!cut&&id==="sec"&&area==="1"&&opts.frame!=="piso"){
@@ -488,6 +453,7 @@ window.recorrido3D=(()=>{
         }
       }
     });
+    m=root;
     if(opts.motors){
       for(const f of fans){
         const highlight=f.id===opts.currentId;
@@ -526,11 +492,11 @@ window.recorrido3D=(()=>{
       m.path(path,c,2.34,dash,6);
       m.path([wing(-1),b,wing(1)],c,2.34);
     };
-    const offset=Math.abs(f.z);
+    const offset=Math.abs(f.z)/g.depthScale;
     if(opts.labels)for(const motor of section.fans)
       m.label([0,.908,motor.z],motor.id,g.paired?motor.id:"Motor central",0,slate);
     for(const s of [1,-1]){
-      const p=(h,z)=>[xp,h,s*z],hole=window.conjuntoSecador.fanDepth(outlet.depth,g.area==="pre")*chamberScale;
+      const p=(h,z)=>[xp,h,s*z*g.depthScale],hole=window.conjuntoSecador.fanDepth(outlet.depth,g.area==="pre")*chamberScale/g.depthScale;
       const key=humid?"hu":"serpentin";
       if(opts.labels) {
         m.label(p(level.heat,.82),key,humid?"Humidificación":hot?"Batería de agua caliente":"Batería fría",-s*.22,slate);
@@ -548,10 +514,10 @@ window.recorrido3D=(()=>{
         m.mark("retorno",()=>{
           const outer=g.paired?offset+hole:.85;
           arrow([p(opts.pasta?.129:.421,outer),p(.059,outer),p(.059,1.279),p(.156,1.359),p(.648,1.359)],back,[5,4]);
-          arrow([p(.663,1.359),p(level.axis,1.359),[0,level.axis,(offset+.372)*s]],back,[5,4]);
+          arrow([p(.663,1.359),p(level.axis,1.359),[0,level.axis,(offset*g.depthScale+.372)*s]],back,[5,4]);
           if(g.paired){
             arrow([p(opts.pasta?.129:.421,offset-hole),p(.059,offset-hole),p(.059,.039),p(.645,.039)],back,[5,4]);
-            arrow([p(.66,.039),p(level.axis,.039),[0,level.axis,s*(offset-.372)]],back,[5,4]);
+            arrow([p(.66,.039),p(level.axis,.039),[0,level.axis,s*(offset*g.depthScale-.372)]],back,[5,4]);
           }
         });
       }
@@ -561,26 +527,34 @@ window.recorrido3D=(()=>{
     const {frame,area,labels,travel,arrow}=opts;
     if(frame==="air"){thermal(m,opts);return;}
     const visible=steps.filter(s=>shown(frame,s.id));
+    if(frame==="general"||frame==="empaque")head.packing(m,opts,rackEnd+4,step,drawStage);
     for(const s of visible){
+      if(s.index>=14&&(frame==="general"||frame==="empaque"))continue;
+      if(s.index<=6){
+        m.identify(s.id,()=>head.forming(m,s.id,opts));
+        if(labels&&frame==="inicio")head.tag(m,s);
+        continue;
+      }
       if(["sec","pre","hu","en"].includes(s.id))continue;
       m.identify(s.id,()=>drawStage(m,s,opts));
       if(labels&&frame!=="general"&&visible.length>1) {
-        const height={cernido:2.78,mezclado:2.42,amasado:1.57,prensa:1.84,extrusion:1.82,extendido:1.82,
-          acumulado:5.52,peinado:1.55,sierra:1.39,envasado:2.29,presion:1.49,metal:1.49,peso:1.53,fardo:2.29,revision:1.55,paleta:1.50}[s.id];
-        const name={mezclado:"Mezclado",extrusion:"Extrusión",presion:"Presión",metal:"Metal",peso:"Peso",revision:"Revisión"}[s.id]||s.name;
+        const height={acumulado:5.52,peinado:1.55,sierra:1.39}[s.id];
+        const name=s.name;
         m.label([s.x,height,0],s.id,name,0,slate);
       }
     }
+    if(["general","fig72","presec","pre"].includes(frame))head.divider(m,opts);
+    if(opts.dimensions)head.dimensions(m,frame,step,area);
     for(const g of viewGroups(frame,area))chamber(m,g,opts);
     if(labels&&frame==="general"){
       const names=["Formado","Presecado","Secador · 3 pisos","","Acumulador","Empaque"];
       blocks.forEach(([id,,a,b],i)=>{
         if(id==="clima"){
-          m.label([hu.cabinetX,2.23,0],"zona-hu","Humidificado",-.42,slate);
-          m.label([en.cabinetX,2.07,0],"zona-en","Enfriado",.38,slate);
+          m.label([hu.cabinetX,4.4,0],"zona-hu","Humidificado",-.21,slate);
+          m.label([en.cabinetX,1.65,0],"zona-en","Enfriado",.36,slate);
           return;
         }
-        m.label([id==="corte"?rackStart+7.5:(a+b)/2,[1.81,1.38,3.49,1.39,5.49,1.81][i],0],"zona-"+id,names[i],0,slate);
+        m.label([id==="corte"?rackStart+7.5:(a+b)/2,[7.28,1.38,3.49,1.39,5.49,1.81][i],0],"zona-"+id,names[i],0,slate);
       });
     }else if(labels&&frame==="clima"){
       m.label([hu.cabinetX,1.36,-1.12],"zona-hu","Humidificado",-.32,"#1f726a");
@@ -588,39 +562,46 @@ window.recorrido3D=(()=>{
     }else if(labels&&["hu","en"].includes(frame)){
       for(const f of (frame==="hu"?hu:en).fans)m.label([f.x,f.y+.132,f.z],f.id,f.id,0,slate);
     }
-    if(travel&&frame==="sec"){
+    if(travel&&(frame==="sec"||frame==="presec")){
       for(const side of [-1,1]){
-        const points=[];
+        const points=frame==="presec"?[[groups[0].left,.735,side*.67]]:[];
         for(const [i,y] of window.plantaCableado.floors.entries()){
-          const a=[-1.08,y+level.rod,side*.67],b=[4.39,y+level.rod,side*.67];
+          const a=[-1.08,y+level.rod,side*.67],b=[12.79,y+level.rod,side*.67];
           points.push(...(i===1?[b,a]:[a,b]));
         }
         arrow(m,points,"#996720",[6,4]);
       }
-    }else if(travel&&frame==="general"){
-      const path=[[-10.69+inlet,2.45,0],[-10.69+inlet,1.25,0],[groups[0].left-.07,.735,.67],[-1.23,.735,.67]];
+    }else if(travel&&["general","fig72","inicio"].includes(frame)){
+      const path=[[-19.35,7.51,0],[-19.35,5.59,0],[-18.7,4.52,0],[-18.7,3.58,0],[-16.34,3.58,0],[-16.34,2.19,0],[-15.2,1.48,.67],[-14.15,.735,.67]];
+      if(frame!=="fig72")path.unshift([-26.12,6.4,0],[-26.12,.61,0],[-22.85,.61,0],[-22.85,5.52,0],[-22,5.52,0],[-22,.94,0],[-22.51,.94,0],[-22.51,7.51,0]);
+      if(frame==="inicio"){arrow(m,path,"#996720",[6,4]);return;}
+      path.push([-1.23,.735,.67]);
       for(const [i,y] of window.plantaCableado.floors.entries()) {
-        const a=[-1.08,y+level.rod,0.67],b=[4.39,y+level.rod,.67];
+        const a=[-1.08,y+level.rod,0.67],b=[12.79,y+level.rod,.67];
         path.push(...(i===1?[b,a]:[a,b]));
       }
-      path.push([4.573,2.795,.67],[4.573,.735,.67],[rackStart+.41,.735,.67],[rackStart+.41,2.622,.67],[rackEnd-.41,2.622,.67],[rackEnd-.41,1.21,.67],[rackEnd+1.3,1.21,0],[10.83+shift,.89,0],[17.82+shift,.89,0]);
+      path.push([12.85,2.795,.67],[12.85,.735,.67],[rackStart,.735,.67]);
+      if(frame==="general")path.push([rackStart+.41,.735,.67],[rackStart+.41,2.622,.67],[rackEnd-.41,2.622,.67],[rackEnd-.41,1.21,.67],[rackEnd+1.3,1.21,0],[rackEnd+4,.89,0]);
       arrow(m,path,"#996720",[6,4]);
     }else if(travel&&frame==="corte"){
       arrow(m,[[rackEnd,1.21,0],[rackEnd+1.45,1.21,0],[rackEnd+2.35,.88,0],[rackEnd+4,.88,0]],"#996720",[5,4]);
-    }else if(travel&&visible.length>1&&frame!=="clima"){
+    }else if(travel&&visible.length>1&&frame!=="clima"&&frame!=="empaque"){
       arrow(m,[[visible[0].left,.95,.283],[visible.at(-1).right,.95,.283]],"#996720",[5,4]);
     }
   }
   function home(frame,area) {
-    if(frame==="general")return {center:[3.735+(shift+inlet)/2,2.47,0],span:[31.4+shift-inlet,10.9+(shift-inlet)*.16],yaw:-.28,pitch:.36};
+    if(head.camera[frame])return head.camera[frame];
+    if(frame==="empaque")return {center:[rackEnd+11.36,1,-2.15],span:[17.9,10],yaw:-.17,pitch:.81};
+    if(frame==="general")return {center:[(rackEnd+19-28.4)/2,3.65,0],span:[rackEnd+52,25],yaw:-.19,pitch:.32};
     if(frame==="acumulado"||frame==="corte"){
       const include=frame==="corte"?4:0;
       return {center:[rackStart+7.5+include/2,2.74,0],span:[16.84+include,8.98],yaw:-.35,pitch:.265};
     }
-    if(frame==="pre")return {center:[groups[0].cabinetX,1.08,0],span:[8.52,4.84],yaw:-.19,pitch:.63};
+    if(frame==="presec")return {center:[-.65,1.84,0],span:[29.3,10.6],yaw:-.34,pitch:.37};
+    if(frame==="pre")return {center:[groups[0].cabinetX,1.08,0],span:[14.5,6.4],yaw:-.19,pitch:.63};
     if(frame==="air")return {center:[0,.493,0],span:[3.62,1.68],yaw:-1.419,pitch:.126};
-    if(frame==="sec")return {center:[1.65,1.90,0],span:[7.89,4.56],yaw:-.59,pitch:.074};
-    if(frame==="piso")return {center:[1.65,groups[Number(area)].base+.57,0],span:[6.93,4.67],yaw:-.155,pitch:1.04};
+    if(frame==="sec")return {center:[5.85,1.90,0],span:[16.1,6.6],yaw:-.31,pitch:.18};
+    if(frame==="piso")return {center:[5.85,groups[Number(area)].base+.57,0],span:[15.4,5.9],yaw:-.155,pitch:1.04};
     const s=step(frame),bounds=scope(frame);
     const [a,b]=bounds?bounds.slice(2):[s.left,s.right];
     const tall=b<=-5.4;

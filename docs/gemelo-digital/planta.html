@@ -7,16 +7,17 @@
   <title>Línea GEA PAVAN 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=trieste-8">
-  <script defer src="escena-3d.js?v=trieste-8"></script>
-  <script defer src="planta-equipos-3d.js?v=trieste-8"></script>
-  <script defer src="planta-cableado.js?v=trieste-8"></script>
-  <script defer src="conjunto-3d.js?v=trieste-8"></script>
-  <script defer src="recorrido-3d.js?v=trieste-8"></script>
-  <script defer src="red-banner.js?v=trieste-8"></script>
-  <script defer src="instalacion-3d.js?v=trieste-8"></script>
-  <script defer src="panel-banner.js?v=trieste-8"></script>
-  <script defer src="planta-3d.js?v=trieste-8"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-11">
+  <script defer src="escena-3d.js?v=pavan-11"></script>
+  <script defer src="planta-equipos-3d.js?v=pavan-11"></script>
+  <script defer src="planta-cableado.js?v=pavan-11"></script>
+  <script defer src="conjunto-3d.js?v=pavan-11"></script>
+  <script defer src="trieste-3d.js?v=pavan-11"></script>
+  <script defer src="recorrido-3d.js?v=pavan-11"></script>
+  <script defer src="red-banner.js?v=pavan-11"></script>
+  <script defer src="instalacion-3d.js?v=pavan-11"></script>
+  <script defer src="panel-banner.js?v=pavan-11"></script>
+  <script defer src="planta-3d.js?v=pavan-11"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -34,12 +35,15 @@
       <div>
         <p class="mode">GEA PAVAN · Pasta larga</p>
         <h1>Línea de producción en 3D</h1>
+        <a class="budget-jump" href="#trieste">Guía técnica de Trieste</a> · <a class="budget-jump" href="#banner-panel">Presupuesto IoT</a>
         <p class="muted">Línea Pavan de pasta larga · Tres pisos de secado, dos cámaras finales y acumulador de cañas. Modelo de referencia.</p>
       </div>
     </section>
     <section class="panel viewer-panel" aria-labelledby="scope-label">
       <div class="process-labels" aria-label="Aislar un área de la planta">
         <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
+        <button type="button" data-frame="fig72" aria-pressed="false">Plano 72</button>
+        <button type="button" data-frame="inicio" aria-pressed="false">Prensa y mezcla</button>
         <button type="button" data-frame="sec" aria-pressed="false">Solo secador</button>
         <button type="button" data-frame="piso" aria-pressed="false">Un piso</button>
         <button type="button" data-frame="pre" aria-pressed="false">Presecado</button>
@@ -92,7 +96,7 @@
         </div>
       </div>
       <p class="viewer-instructions mouse-guide">Arrastra para girar. Usa Mayús y arrastra para panear. Acerca con la rueda y selecciona una pieza con un clic.</p>
-      <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos y sepáralos para acercar.</p>
+      <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos y sepáralos para acercar. En pantalla completa horizontal toca una pieza para ver su ficha o el fondo para salir.</p>
       <div class="scene-stage">
         <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
           Desde el cernido hasta el empaletado, con secador de tres pisos y dos filas de motores.
@@ -110,12 +114,15 @@
         <p id="stage-caption" role="status"></p>
         <a id="open-fan" href="ventilador.html">Ver motor del secador en 3D</a>
       </div>
+      <p id="dimension-note" hidden></p>
       <div class="plant-settings">
         <label class="wiring-toggle" id="label-toggle"><input type="checkbox" id="show-labels" checked>Etiquetas</label>
+        <label class="wiring-toggle" id="dimension-toggle"><input type="checkbox" id="show-dimensions">Cotas</label>
         <label class="wiring-toggle" id="route-toggle"><input type="checkbox" id="show-route">Recorrido</label>
         <label class="wiring-toggle" id="pasta-toggle"><input type="checkbox" id="hide-pasta">Ocultar pasta</label>
         <label class="wiring-toggle" id="open-toggle"><input type="checkbox" id="open-chamber" checked>Ver interior</label>
         <label class="wiring-toggle" id="panels-toggle"><input type="checkbox" id="show-panels">Paneles exteriores</label>
+        <label class="wiring-toggle" id="control-wires-toggle"><input type="checkbox" id="control-wires">Cables de temperatura y humedad</label>
         <label class="wiring-toggle" id="cables-toggle"><input type="checkbox" id="all-wiring">Red y cableado</label>
         <label class="layer-control" id="plant-layer-control">
           <span>Resaltar</span>
@@ -152,52 +159,95 @@
         <span><i class="swatch tray"></i>Bandejas y subida de cables</span>
       </div>
     </section>
-    <section class="panel evidence-panel net-panel" id="line-panel" aria-labelledby="line-title">
-      <div class="head-net">
-        <div><p class="net-kicker">Ampliación propuesta</p><h2 id="line-title">Red IoT de la línea completa</h2></div>
-        <button type="button" class="button secondary" data-network="red" data-scope="general">Ver toda la red</button>
-      </div>
-      <p id="b-ext-totals"></p>
-      <p>Tres maestros adicionales cubren los 20 motores de presecado. El maestro exterior MA-FIN reúne dos motores del humidificador (P1 y P2), cuatro del enfriador (P3 a P6) y dos detectores de paso en el acumulador (P7 y P8). Cada maestro adicional tiene su propio enlace Ethernet al switch y un ramal protegido de 24 V CC.</p>
-      <p>Las cañas en espera se estiman sumando las entradas al inventario inicial y restando las salidas. Los detectores propuestos requieren validar el paso de las cañas y el tiempo de respuesta. Las sondas ambientales van al control local de cada cámara.</p>
-      <div class="net-actions">
-        <button type="button" class="button secondary" data-network="iol" data-scope="clima">Ramales de ambas cámaras</button>
-        <button type="button" class="button secondary" data-network="sensores" data-scope="acumulado">Detectores del acumulador</button>
-        <button type="button" class="button secondary" id="b-ext-export">Descargar CSV de la línea</button>
-      </div>
-      <details class="metrado-detail" id="b-ext">
-        <summary>Puertos y distancias de la ampliación</summary>
-        <p>El perfil de abajo solo varía la cobertura del secador. Aquí se añade un apoyo por motor y dos puntos de conteo. El cálculo usa la reserva y holgura del secador. Sustituye las estimaciones por medidas de campo en metros.</p>
-        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Rutas fuera del secador">
-          <table class="banner-routes"><thead><tr><th>Punto</th><th>Maestro</th><th>Puerto</th><th>Ruta (m)</th><th>Con reserva</th><th>Extensión</th></tr></thead><tbody id="b-ext-ports"></tbody></table>
-        </div>
-        <p>Los ramales de presecado usan la separación y el cruce configurados abajo. En la salida se estima un cruce más el tramo longitudinal hasta MA-FIN. El detector más lejano recorre casi todo el bastidor. Verificar el límite de 20 m y la ruta real de cada cable. La ampliación, los lazos ambientales y la potencia de los accionamientos quedan fuera del presupuesto del secador.</p>
+
+    <section class="panel evidence-panel" id="trieste" aria-labelledby="trieste-title">
+      <p class="net-kicker">Università degli Studi di Trieste · Documentación técnica Pavan</p>
+      <h2 id="trieste-title">Guía de la línea italiana</h2>
+      <p>El plano de referencia fija las medidas principales. Para confirmar que coincide con la instalación visitada faltan la placa y el plano de montaje.</p>
+      <details class="metrado-detail">
+        <summary>01 · Línea THT y tiempo de proceso</summary>
+        <p>El plano de Pavan delimita 40 × 4,5 × 8 m desde la prensa hasta el enfriador. El diseño entrega 2 500 kg/h de espagueti seco de 1,7 mm sobre cañas. Indica 5 h 30 min de proceso. La estimación de la visita ronda 6 h. Ninguna de estas cifras mide la espera hasta el empaque.</p><p>La referencia considera humedad final de 11,5 a 12,5 % y corte a 260 mm. Otro diámetro o formato exige ajustar el husillo, el transporte y el aire. La capacidad puede bajar hasta un 30 %. El límite de 3 m/s se refiere a la salida de la matriz. El ejemplo prevé 24 h diarias, cinco días por semana y 5 760 h efectivas al año. Los 20 min de estabilización son de arranque.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="fig72">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=132" target="_blank" rel="noopener">Figura 72 · p. 122</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=128" target="_blank" rel="noopener">Producto y régimen · pp. 118 a 120</a></div>
       </details>
-      <p role="status" id="b-ext-status"></p>
+      <details class="metrado-detail">
+        <summary>02 · Alimentación, mezcla y extrusión</summary>
+        <p>Dos silos dosifican la sémola. Tras la mezcla en seco, un tornillo y una válvula rotativa alimentan el transporte neumático. El sistema incluye separación y tamizado. La sémola llega al ciclón situado encima de la prensa continua PMP 218/2.</p><p>La sémola desciende hacia la prensa. El polvo sigue a un filtro de mangas y a un ventilador compartido por cuatro líneas. La cuba de mezcla con agua está elevada en esta reconstrucción. El plano no acota su altura ni el interior de la extrusora. La extendedora triple cuelga los hilos en cañas y el recorte triturado regresa a la mezcla.</p>
+        <p>El transporte neumático se dibuja de forma compacta. El cálculo usa 500 m³/h, un diámetro de 78 mm y un motor de 15 kW. Entre ciclón y compresor se consideran 2,5 m horizontales y 5 m verticales. Del compresor a la válvula hay 4 m. De la válvula a la prensa se consideran 22 m horizontales y 8 m verticales. Son recorridos de tubería independientes de los 40 m del plano.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="inicio">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=156" target="_blank" rel="noopener">Tuberías · p. 146</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=157" target="_blank" rel="noopener">Figura 91 · p. 147</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=160" target="_blank" rel="noopener">Aspiración · § 7.2.8.4</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=137" target="_blank" rel="noopener">Recirculación · p. 127</a></div>
+      </details>
+      <details class="metrado-detail">
+        <summary>03 · Balance de masa y secado</summary>
+        <p>En una hora entran a la prensa 2 543 kg de sémola al 14 % de humedad, 628 kg de agua y 560 kg de retorno. De los 3 731 kg obtenidos, la extendedora recircula 560 kg, alrededor del 15 %. Quedan 3 171 kg al 31 % de humedad. Al evaporar 671 kg de agua se obtienen 2 500 kg al 12,5 %.</p><p>El presecador L.85G mide 12 m y precede al módulo de separación. El TAS mide 14 × 2,5 m y tiene tres pisos. La figura deja 7,5 m en conjunto para la cabecera y la separación. El reparto de 6,5 y 1 m es una estimación. La separación entre pisos, los motores y las baterías son ilustrativos.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="presec">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=138" target="_blank" rel="noopener">Tablas 28 y 29 · pp. 128 y 129</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=139" target="_blank" rel="noopener">Figura 76 · p. 129</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=132" target="_blank" rel="noopener">Figura 72 · equipos 3 a 5</a></div>
+      </details>
+      <details class="metrado-detail">
+        <summary>04 · Humidificación, enfriamiento y ventiladores</summary>
+        <p>El plano asigna 2,5 m al humidificador y 4 m al enfriador. El diagrama de proceso también los distingue. Se dibujan consecutivos con una división entre ambos. La construcción real de la pared y los controles requiere inspección.</p><p>Trieste no enumera motores de recirculación por zona. La referencia de la UFBA aporta 20 para presecado, 8 por piso del secador y 4 en enfriado. Se proponen 2 más en humidificado. Los 50 motores y 100 turbinas del visor y el presupuesto quedan sujetos a inventario.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="clima">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=132" target="_blank" rel="noopener">Figura 72 · equipo 6</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=139" target="_blank" rel="noopener">Figura 76 · recorrido</a></div>
+      </details>
+      <details class="metrado-detail">
+        <summary>05 · Acumulación, retirada de cañas y corte</summary>
+        <p>El acumulador de 15 × 2,5 × 5,5 m desacopla la producción continua de los turnos de empaque. Ocho horas a 2,5 t/h equivalen a 20 t de reserva, unas 2 410 cañas de 8,3 kg. La espera varía con la ocupación.</p><p>Se usan seis niveles independientes según el plano y la suma de cuatro más dos de reserva. El texto menciona siete y usa 15,3 m en el cálculo con 39,37 cañas por metro. Se priorizan las cotas del dibujo. La unidad de descañado y sierra ocupa 4 × 3,7 m. El recorte final del 6 % deja 2 350 kg/h envasables.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="corte">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=140" target="_blank" rel="noopener">Acumulación · § 7.2.7.1</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=141" target="_blank" rel="noopener">Figura 80 · p. 131</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=142" target="_blank" rel="noopener">Corte · nota al pie</a></div>
+      </details>
+      <details class="metrado-detail">
+        <summary>06 · Envasado y agrupación</summary>
+        <p>Para dimensionar el empaque se parte de 60 t nominales por día y dos turnos de 8 h. Con 13,5 h efectivas se requieren unos 4 444 kg/h, cerca de 149 paquetes de 500 g por minuto. El transporte por cangilones alimenta cuatro CPL 85 de 60 paquetes/min, tres en servicio y una de reserva, más una CPL 5K de 10 paquetes de 5 kg por minuto.</p><p>Tras la detección de metal y el control de peso se prevén 189 paquetes/min de capacidad mínima de agrupación. Hay dos equipos de 200 paquetes/min, uno con película termorretráctil para 10 fardos/min y otro con encajadora para 12 cajas/min. Los envases de 5 kg se agrupan manualmente. Los controles de presión y revisión y el paletizado completan el flujo del caso de estudio.</p>
+        <div class="source-links"><button class="button secondary" type="button" data-visit="empaque">Ver en 3D</button> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=142" target="_blank" rel="noopener">Dimensionamiento · p. 132</a> <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=143" target="_blank" rel="noopener">Figura 81 · p. 133</a></div>
+      </details>
     </section>
     <section class="panel evidence-panel net-panel" id="banner-panel" aria-labelledby="banner-title">
       <div class="head-net">
-        <div><p class="net-kicker">Secador · Anteproyecto</p><h2 id="banner-title">Red de vibración de los tres pisos</h2></div>
-        <button type="button" class="button secondary" data-network="red" data-scope="sec">Ver red en 3D</button>
+        <div><p class="net-kicker">Instrumentación de ventiladores</p><h2 id="banner-title">Presupuesto IoT</h2></div>
+        <div class="net-actions">
+          <button type="button" class="button secondary" data-network="red" data-scope="sec" id="b-view">Ver esta red en 3D</button>
+          <button type="button" class="button" id="b-quote-export">Descargar presupuesto CSV</button>
+        </div>
       </div>
-      <p>Un cable M12 lleva alimentación y datos de cada Banner QM30VT3-KQP al maestro de su piso. Los maestros quedan fuera de la cámara. Un sensor por motor ocupa los ocho puertos de cada maestro. Si conservas un segundo sensor en el piloto, se añade otro maestro en ese piso.</p>
+      <p>Elige el área y cuántos apoyos medir por motor. Cada punto usa un Banner QM30VT3-KQP con cable M12. Cada maestro admite ocho puntos. El piloto está incluido en los despliegues.</p>
       <div class="net-grid" id="network-choices">
+        <label>Alcance<select id="b-scope">
+          <option value="pilot">Solo el motor piloto</option>
+          <option value="sec" selected>Secador · 24 motores</option>
+          <option value="presec">Secador + presecado · 44</option>
+          <option value="general">Toda la línea · 50 motores</option>
+        </select></label>
         <label>Cobertura<select id="b-profile">
-          <option value="pilot">Solo piloto · 2 sensores</option>
-          <option value="base" selected>Un apoyo por motor · 24</option>
-          <option value="plus">Dos en el piloto · 25</option>
-          <option value="dual">Ambos en todos · 48</option>
+          <option value="single">1 sensor en el piloto</option>
+          <option value="pilot">2 sensores en el piloto</option>
+          <option value="base" selected>1 sensor por motor</option>
+          <option value="plus">1 por motor y 2 en el piloto</option>
+          <option value="dual">2 sensores por motor</option>
         </select></label>
         <label>Piloto ilustrativo<select id="b-pilot"></select></label>
         <label>Red local<select id="b-topology"><option value="star">Ethernet en estrella</option><option value="chain">Ethernet en cadena</option></select></label>
         <label>Enlace con la planta<select id="b-uplink"><option value="lan">Ethernet existente</option><option value="wifi">Puente Wi-Fi exterior</option></select></label>
         <label>Envío de datos<select id="b-edge"><option value="no">MQTT desde maestros</option><option value="yes">Pasarela con histórico</option></select></label>
       </div>
+      <p id="b-pilot-only" hidden>Un sensor permite empezar con un apoyo. Dos permiten comparar ambos lados del mismo motor. En ambos casos se usa un solo maestro.</p>
+      <div class="quote-head"><div><strong id="b-quote-total" aria-live="polite"></strong><p id="b-quote-status"></p></div><a href="#b-compare">Comparar 11 escenarios</a></div>
       <dl class="net-summary" id="b-summary" aria-live="polite"></dl>
-      <p id="b-scheme"></p>
+      <p id="b-quote-info"></p>
+      <p>Importes referenciales en USD. Los 50 motores incluyen 20 en presecado, 24 en secado, 2 propuestos en humidificado y 4 en enfriado. Se cotiza por motor y apoyo, independientemente del número de turbinas.</p>
+      <details class="metrado-detail" id="b-extras">
+        <summary>Desglose y costos adicionales</summary>
+        <div class="metrado-table" tabindex="0" aria-label="Presupuesto por partida"><table class="banner-routes">
+          <thead><tr><th>Partida</th><th>Cantidad</th><th>Precio unitario USD</th><th>Parcial USD</th></tr></thead>
+          <tbody id="b-quote-detail"></tbody><tbody id="b-extra-list"></tbody>
+        </table></div>
+        <p>Los campos vacíos quedan pendientes. Usa 0 para material reutilizable sin costo adicional. La fuente y otros costos se guardan durante esta sesión por escenario. Los demás precios se comparten entre configuraciones. Elige qué incluir en otros costos, por ejemplo soportes, protección adicional, integración, impuestos y transporte.</p>
+      </details>
+      <div id="b-compare">
+        <h3>Comparación de equipos y extensiones</h3>
+        <p>Selecciona una configuración de la tabla para ver su desglose y exportarla. La comparación excluye los costos adicionales.</p>
+        <div class="metrado-table" tabindex="0" aria-label="Comparación por área y cobertura">
+          <table class="quote-matrix"><thead><tr><th>Alcance</th><th>Cobertura</th><th>Motores</th><th>Sensores</th><th>Maestros</th><th>Libres</th><th>Equipos USD</th><th>M12 USD</th><th>Parcial USD</th></tr></thead><tbody id="b-cost-table"></tbody></table>
+        </div>
+      </div>
       <p class="net-warning"><strong>Antes de instalar</strong> mide la temperatura del apoyo, del aire y de los conectores. El límite del sensor es 105 °C y el del maestro es 70 °C. Verifica humedad, condensación, limpieza y tránsito de las cañas.</p>
       <details class="metrado-detail" id="b-lengths">
-        <summary>Metrado por sensor, maestro y puerto</summary>
+        <summary>Secador · Metrado por sensor, maestro y puerto</summary>
+        <p id="b-scheme"></p>
         <p>Las distancias iniciales son un ejemplo editable. La geometría del dibujo es esquemática. Los metros se calculan con estas entradas y puedes sustituir el recorrido de cada sensor por una medición en bandeja.</p>
         <div class="net-grid compact-inputs" id="b-distances">
           <label>Entre pares (m)<input id="b-pitch" type="number" min="0.1" max="100" value="3.5" step="any"></label>
@@ -222,19 +272,16 @@
           <table><thead><tr><th>Maestro</th><th>Puertos</th><th>Origen Ethernet</th><th>Conexión</th><th>Ethernet (m)</th><th>24 V (m)</th><th>Carga (A)</th></tr></thead><tbody id="b-trunks"></tbody></table>
         </div>
         <div class="net-actions">
-          <button type="button" class="button secondary" id="b-export">Descargar metrado CSV</button>
+          <button type="button" class="button secondary" id="b-export">Descargar CSV del secador</button>
           <button type="button" class="button secondary" id="b-defaults">Restablecer distancias</button>
         </div>
       </details>
       <details class="metrado-detail" id="b-costs">
-        <summary>Comparar cobertura y costo parcial en USD</summary>
+        <summary>Editar precios de sensores, maestros y extensiones en USD</summary>
         <p>Precios unitarios de consulta en EE. UU. Puedes reemplazarlos con una cotización en la misma moneda. La comparación incluye sensores, maestros y extensiones M12 disponibles. La instalación, los impuestos y el envío se cotizan aparte.</p>
         <div id="b-prices" class="net-grid compact-inputs"></div>
-        <div class="metrado-table" tabindex="0" aria-label="Comparación de escenarios IO-Link">
-          <table><thead><tr><th>Cobertura</th><th>Sensores</th><th>Maestros</th><th>Puertos libres</th><th>Equipos USD</th><th>Extensiones USD</th><th>Parcial USD</th></tr></thead><tbody id="b-cost-table"></tbody></table>
-        </div>
-        <p id="b-order"></p>
-        <p>Faltan la red, la fuente, las protecciones, los cables de 24 V y Ethernet, los soportes, las bandejas, los pasamuros, el montaje, la integración, la nube y cualquier pasarela o radio adicional. Se puede reutilizar infraestructura previa verificada.</p>
+        <p><strong>Extensiones del secador</strong></p><p id="b-order"></p>
+        <p>El presupuesto es una estimación. Faltan las partidas sin cotizar y cualquier costo fuera del alcance indicado.</p>
         <div class="source-links">
           <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/QM30VT3-KQP/29371115" target="_blank" rel="noopener">Sensor</a>
           <a href="https://www.digikey.com/en/products/detail/banner-engineering-corporation/DXMR110-8K/20193305" target="_blank" rel="noopener">Maestro</a>
@@ -257,6 +304,29 @@
         </div>
       </details>
     </section>
+        <section class="panel evidence-panel net-panel" id="line-panel" aria-labelledby="line-title">
+      <div class="head-net">
+        <div><p class="net-kicker">Ampliación propuesta</p><h2 id="line-title">Red IoT de la línea completa</h2></div>
+        <button type="button" class="button secondary" data-network="red" data-scope="general">Ver toda la red</button>
+      </div>
+      <p id="b-ext-totals"></p>
+      <p>Con un punto por motor, tres maestros adicionales cubren los 20 motores de presecado. El maestro exterior MA-FIN reúne dos motores del humidificador (P1 y P2), cuatro del enfriador (P3 a P6) y dos detectores de paso en el acumulador (P7 y P8). Cada maestro adicional tiene su propio enlace Ethernet al switch y un ramal protegido de 24 V CC.</p>
+      <p>Las cañas en espera se estiman sumando las entradas al inventario inicial y restando las salidas. Los detectores propuestos requieren validar el paso de las cañas y el tiempo de respuesta. Las sondas ambientales van al control local de cada cámara.</p>
+      <div class="net-actions">
+        <button type="button" class="button secondary" data-network="iol" data-scope="clima">Ramales de ambas cámaras</button>
+        <button type="button" class="button secondary" data-network="sensores" data-scope="acumulado">Detectores del acumulador</button>
+        <button type="button" class="button secondary" id="b-ext-export">Descargar CSV de la línea</button>
+      </div>
+      <details class="metrado-detail" id="b-ext">
+        <summary>Puertos y distancias de la ampliación</summary>
+        <p>Con dos sensores por motor, el presecado usa cinco maestros y la salida dos. En modo piloto, esta vista de línea completa conserva como referencia un sensor por motor. El cálculo usa la reserva y holgura del secador. Sustituye las estimaciones por medidas de campo en metros.</p>
+        <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Rutas fuera del secador">
+          <table class="banner-routes"><thead><tr><th>Punto</th><th>Maestro</th><th>Puerto</th><th>Ruta (m)</th><th>Con reserva</th><th>Extensión</th></tr></thead><tbody id="b-ext-ports"></tbody></table>
+        </div>
+        <p>El presecado usa diez estaciones en 12 m y el cruce transversal configurable. En las cámaras finales se añade al cruce la distancia longitudinal al maestro asignado. El detector más lejano recorre casi todo el bastidor. Verificar el límite de 20 m y la ruta real de cada cable. La ampliación, los lazos ambientales y la potencia de los accionamientos quedan fuera del presupuesto del secador.</p>
+      </details>
+      <p role="status" id="b-ext-status"></p>
+    </section>
     <section class="panel evidence-panel" aria-label="Alcance del modelo">
       <h2>Distribución del modelo y referencia de secado</h2>
       <p>La <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=152" target="_blank" rel="noopener">tesis de la UFBA sobre la Pavan ML de 2 000 kg/h</a> permite identificar <strong>48 unidades de ventilación instaladas</strong>. Durante el estudio funcionaban 45. El visor incluye las tres inactivas del tercer piso sin asignarles posiciones que la tesis no especifica.</p>
@@ -273,7 +343,7 @@
       <details class="metrado-detail">
         <summary>Acumulación antes del peinado y el corte</summary>
         <p>El <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=141" target="_blank" rel="noopener">plano Pavan reproducido por Trieste, figura 80</a> indica seis niveles, 15 m de largo, 2,5 m de ancho y 5,5 m de altura. El texto concluye siete, pero el cálculo de cuatro niveles más dos concuerda con los seis del dibujo. Se usa el dibujo. El grupo de retirada y corte ocupa los 4 m siguientes en esa referencia.</p>
-        <p>Los niveles se mueven independientemente. Los elevadores, las cargas y la trayectoria por el tercer nivel son ilustrativos. Las ocho horas del ejemplo representan capacidad de reserva, no una espera fija. El resto de la planta se muestra a escala esquemática.</p>
+        <p>Los niveles se mueven independientemente. Los elevadores, las cargas y la trayectoria por el tercer nivel son ilustrativos. Las ocho horas del ejemplo representan capacidad de reserva, no una espera fija. Las cotas documentadas se muestran con la opción Cotas.</p>
       </details>
       <details class="metrado-detail">
         <summary>¿Humidificado y enfriado son cámaras separadas?</summary>
@@ -335,7 +405,7 @@
       <p>Simulación con precios del diseño anterior y cantidades de ejemplo. El piloto SE-21 es una posición ilustrativa del piso 3. Este ejercicio no sustituye el presupuesto de tesis. Ajusta la escala tras medir un tramo de referencia en planta.</p>
       <div class="metrado-controls">
         <label for="model-scale">Metros por unidad del plano 3D</label>
-        <input type="number" id="model-scale" min="0.5" max="10" step="0.1" value="3">
+        <input type="number" id="model-scale" min="0.5" max="10" step="0.1" value="1">
         <label for="gateway-count">Pasarelas del ejemplo</label>
         <select id="gateway-count">
           <option value="1">1 · opción económica</option>

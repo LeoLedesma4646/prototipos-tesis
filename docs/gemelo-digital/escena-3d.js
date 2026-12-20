@@ -154,9 +154,13 @@ window.escena3D = (() => {
     const contact=new Map();
     let touchTap, pair, pairFrame=0;
     let request=0, prepared, projectForPick;
+    let wireHits=[];
+    canvas.addEventListener("viewer-mode",()=>{contact.clear();touchTap=null;pair=null;schedule();});
     function invalidate(){prepared=null;schedule();}
     function render() {
       request=0;
+      const clean=!!canvas.closest(".immersive");
+      wireHits=[];
       const rect=canvas.getBoundingClientRect();
       width=rect.width;height=rect.height;
       if (!width||!height) return;
@@ -193,12 +197,14 @@ window.escena3D = (() => {
       const filtering=highlight&&(!selectionLayer||selection.size>0);
       const chosen=element=>selection.has(element.target||element.id);
       const prominent=element=>!filtering||(selectionLayer?chosen(element):element.layer===highlight);
-      const visible=element=>!isolate||prominent(element);
+      const visible=element=>(!clean||element.layer!=="cotas")&&(!isolate||prominent(element));
       const pickable=element=>prominent(element)||(selectionLayer&&!isolate);
       function drawWire(wire) {
         ctx.globalAlpha=prominent(wire)?1:.17;
         const strokeWidth=filtering&&prominent(wire)?wire.width*1.42:wire.width;
-        stroke(wire.points.map(project),wire.color,strokeWidth,wire.dash,wire.radius);
+        const points=wire.points.map(project);
+        stroke(points,wire.color,strokeWidth,wire.dash,wire.radius);
+        if(clean&&wire.target&&pickable(wire))wireHits.push({points,id:wire.target});
         ctx.globalAlpha=1;
       }
       for(const wire of geometry.wires.filter(w=>w.width<1&&visible(w))) drawWire(wire);
@@ -215,7 +221,7 @@ window.escena3D = (() => {
       }));
       const row=(axis,pan,factor)=>[...axis.map(x=>x*factor),(pan-dot(axis,view.center))*factor];
       const matrix=[row([cy,0,sy],view.pan[0],2*scale/width),
-        row([sp*sy,cp,-sp*cy],-view.pan[1],2*scale/height),row([-cp*sy,sp,cp*cy],0,-1/40)];
+        row([sp*sy,cp,-sp*cy],-view.pan[1],2*scale/height),row([-cp*sy,sp,cp*cy],0,-1/80)];
       projectForPick=project;
       projected=null;
       if(!layer?.(prepared,ctx,canvas,width,height,matrix)) {
@@ -229,7 +235,7 @@ window.escena3D = (() => {
       }
       ctx.lineJoin='round';ctx.lineCap='round';
       for(const wire of geometry.wires.filter(w=>w.width>=1&&visible(w))) drawWire(wire);
-      hits=geometry.pins.filter(pickable).map(pin=>{
+      hits=clean?[]:geometry.pins.filter(pickable).map(pin=>{
         const [x,y]=project(pin.point), r=pin.label?11:7;
         if(!pin.color)return {x,y,id:pin.id,radius:9};
         const selected=chosen(pin);
@@ -242,6 +248,7 @@ window.escena3D = (() => {
         ctx.globalAlpha=1;
         return {x,y,id:pin.id,radius:16};
       });
+      if(clean)return;
       const occupied=[];
       for(const label of geometry.labels.filter(pickable)) {
         const [x,y]=project(label.point);
@@ -308,6 +315,15 @@ window.escena3D = (() => {
       const nearest=hits.map(hit=>({...hit,distance:Math.hypot(hit.x-x,hit.y-y)}))
         .filter(hit=>hit.half?Math.abs(hit.x-x)<=hit.half&&Math.abs(hit.y-y)<=hit.radius:hit.distance<=hit.radius).sort((a,b)=>a.distance-b.distance)[0];
       if(nearest)return nearest.id;
+      // Las rutas de cable aisladas no siempre tienen una malla sólida.
+      let nearestWire="",limit=9;
+      for(const {id,points} of wireHits)for(let i=1;i<points.length;i++){
+        const [a,b]=points[i-1],dx=points[i][0]-a,dy=points[i][1]-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+        const gap=Math.hypot(a+t*dx-x,b+t*dy-y);
+        if(gap<limit){limit=gap;nearestWire=id;}
+      }
+      if(nearestWire&&(!prepared.length||limit<=3))return nearestWire;
       projected??=prepared.map(face=>({points:face.points.map(projectForPick),target:face.target}));
       let best=-Infinity, selected="";
       for(const {points,target} of projected) {
@@ -323,11 +339,15 @@ window.escena3D = (() => {
           if(depth>best) {best=depth;selected=target;}
         }
       }
-      return selected;
+      return selected||nearestWire;
     }
     function pickAt(event) {
       const rect=canvas.getBoundingClientRect();
-      onSelect(pick(event.clientX-rect.left,event.clientY-rect.top));
+      const id=pick(event.clientX-rect.left,event.clientY-rect.top);
+      onSelect(id);
+      if(canvas.closest(".immersive"))canvas.dispatchEvent(new CustomEvent("viewer-tap",{
+        detail:{id,left:event.clientX>rect.left+rect.width/2}
+      }));
     }
     function touchDown(event) {
       if(contact.size>=2)return;
@@ -435,10 +455,38 @@ window.escena3D = (() => {
 
   function bindFullscreen(button,panel) {
     const root=document.documentElement;
-    let expanded=false;
+    let expanded=false,hideTimer;
+    const canvas=panel.querySelector("canvas"),stage=canvas.parentElement;
+    const landscape=matchMedia("(orientation: landscape)");
+    const touch=matchMedia("(pointer: coarse)");
+    const leave=document.createElement("button");
+    leave.type="button";
+    leave.className="leave-immersive";
+    leave.setAttribute("aria-label","Salir de pantalla completa");
+    leave.textContent="↙";
+    leave.hidden=true;
+    stage.append(leave);
+    leave.addEventListener("click",()=>button.click());
+    canvas.addEventListener("viewer-tap",event=>{
+      const {id,left}=event.detail;
+      panel.classList.toggle("inspect-left",left);
+      panel.classList.toggle("inspect-tap",!!id);
+      // El fondo revela la salida. Una segunda pulsación en la pieza también la muestra.
+      clearTimeout(hideTimer);
+      leave.hidden=!!id&&!stage.querySelector(".scene-inspector").hidden;
+      if(!leave.hidden)hideTimer=setTimeout(()=>{leave.hidden=true;},4300);
+    });
     function active() {return expanded||document.fullscreenElement===panel;}
     function sync() {
       const value=active();
+      const clean=value&&landscape.matches&&(touch.matches||navigator.maxTouchPoints>0||innerHeight<=540);
+      if(panel.classList.contains("immersive")!==clean){
+        panel.classList.toggle("immersive",clean);
+        panel.classList.remove("inspect-tap","inspect-left");
+        leave.hidden=true;
+        canvas.dispatchEvent(new Event("viewer-mode"));
+        if(clean)canvas.focus({preventScroll:true});
+      }
       button.setAttribute("aria-pressed",String(value));
       const label=value?"Salir de pantalla completa":"Pantalla completa";
       button.setAttribute("aria-label",label);
@@ -460,6 +508,8 @@ window.escena3D = (() => {
       fallback(true);
     });
     document.addEventListener("fullscreenchange",sync);
+    window.addEventListener("resize",sync);
+    landscape.addEventListener("change",sync);
     document.addEventListener("keydown",event=>{
       if(event.key==="Escape"&&expanded) {
         fallback(false);

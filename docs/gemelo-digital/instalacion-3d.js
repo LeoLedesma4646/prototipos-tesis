@@ -11,7 +11,7 @@ globalThis.instalacion3D=(()=>{
   const onFloor=(frame,area,m)=>frame!=="piso"||+area===m.floor;
   const plus=(p,d)=>p.map((v,i)=>v+d[i]);
   function subset(plan,frame,area,motor,layer){
-    const inView=p=>frame==="general"||frame==="clima"&&["hu","en"].includes(p.area)||
+    const inView=p=>frame==="general"||frame==="presec"&&(!p.area||p.area==="pre")||frame==="clima"&&["hu","en"].includes(p.area)||
       ["corte","acumulado"].includes(frame)&&p.count||frame===p.area||
       !p.area&&(frame==="sec"||frame==="piso"&&p.floor===+area);
     const points=plan.ports.filter(p=>inView(p)&&(layer!=="ruta"||p.motor===motor));
@@ -38,24 +38,24 @@ globalThis.instalacion3D=(()=>{
       return fit([(a+b)/2,close?1.49:1.76,1.08],Math.max(b-a+2.35,4.6),close?4.26:5.71,-.19,close?.62:.34);
     }
     if(isolated&&layer==="maestros"&&modules.length){
-      return fit([1.65,(modules[0].y+modules.at(-1).y)/2,2.03],
-        modules.some(m=>m.bank===1)?5.1:2, floor?1.48:3.74,-.19,.17);
+      return fit([5.85,(modules[0].y+modules.at(-1).y)/2,2.03],
+        modules.some(m=>m.bank===1)?9.5:2, floor?1.48:3.74,-.19,.17);
     }
     if(isolated&&layer==="sensores"&&points.length){
       const middle=points[0].fan;
-      if(plan.cfg.profile==="pilot")return fit([middle.x+.06,middle.y+.10,middle.z],.73,.60,-1.33,.43);
-      return fit([1.72,floor?middle.y+.06:1.95,0],5.93,floor?2.54:4.18,-.21,floor?.79:.26);
+      if(net.pilotMode(plan.cfg.profile))return fit([middle.x+.06,middle.y+.10,middle.z],.73,.60,-1.33,.43);
+      return fit([5.85,floor?middle.y+.06:1.95,0],14.5,floor?2.54:4.18,-.21,floor?.79:.26);
     }
     if(isolated&&["dc","ethernet","postes"].includes(layer))
-      return fit([.55,1.82,2.01],6.92,4.24,-.31,.205);
+      return fit([4.12,1.82,2.01],14.75,4.24,-.31,.205);
     if(isolated&&layer==="iol"&&modules.length)
-      return fit([1.65,floor?modules[0].y+.12:2.16,.61],6.77,floor?3.92:4.95,-.36,floor?.78:.40);
+      return fit([5.85,floor?modules[0].y+.12:2.16,.61],14.75,floor?3.92:4.95,-.36,floor?.78:.40);
     if(isolated&&layer==="ruta"&&points.length){
       const max=Math.max(...points.map(p=>p.fan.x),...chain.map(m=>m.x));
       return fit([(max-2.38)/2,1.92,.92],max+4.03,4.98,-.29,.29);
     }
     if(frame==="general"&&!isolated)return globalThis.recorrido3D.home(frame,area);
-    return fit([.95,1.82,isolated?1.02:.58],8.39,isolated?4.89:5.98,-.39,.30);
+    return fit([5.1,1.82,isolated?1.02:.58],17.55,isolated?4.89:5.98,-.39,.30);
   }
   function draw(m,plan,{frame,area,motor,layer="",labels=true,isolated=false}){
     const {modules,points,chain,links}=subset(plan,frame,area,motor,layer);
@@ -138,8 +138,8 @@ globalThis.instalacion3D=(()=>{
         cube(plus(origin,[.016*r,.038*r,0]),[.043*r,.006*r,.036*r],"#dadcd4");
         for(const dx of [-.039,.039])cube(plus(origin,[dx*r,.037*r,.034*r]),[.01,.006,.01],"#bfc9c7");
         const hint=layer==="sensores"||layer==="ruta"||frame==="piso"&&selected;
-        if(hint&&(row.side==="I"||layer==="ruta"||plan.cfg.profile==="pilot"))
-          tag(origin,sid,row.motor+(layer==="ruta"||plan.cfg.profile==="pilot"?" · "+side:""),sign*.2,colors.iol);
+        if(hint&&(row.side==="I"||layer==="ruta"||net.pilotMode(plan.cfg.profile)))
+          tag(origin,sid,row.motor+(layer==="ruta"||net.pilotMode(plan.cfg.profile)?" · "+side:""),sign*.2,colors.iol);
       });
       const pinx=a.x-.204+((port-1)%4)*.136;
       const pin=[pinx,a.y+(port>4?.229:-.229),a.z];
@@ -180,8 +180,8 @@ globalThis.instalacion3D=(()=>{
     reveal("postes","F-24",()=>{
       const n=plan.masters.length;
       for(let i=0;i<n;i++){
-        const p=[-1.437+i*(n>7?.045:.078),.79,2.317];
-        cube(p,[n>7?.038:.067,.327,.137],"#788891");
+        const p=[-1.437+i*(n>7?.034:.078),.79,2.317];
+        cube(p,[n>7?.029:.067,.327,.137],"#788891");
         cube(plus(p,[0,.058,.074]),[.041,.084,.024],"#b27639");
       }
     });
@@ -201,7 +201,7 @@ globalThis.instalacion3D=(()=>{
       if(layer==="salida")tag(gw,"GW-OT","Pasarela local",1.1);
     }
     for(const a of modules){
-      const out=[-1.437+plan.masters.indexOf(a)*(plan.masters.length>7?.045:.078),.74,2.392];
+      const out=[-1.437+plan.masters.indexOf(a)*(plan.masters.length>7?.034:.078),.74,2.392];
       const input=[a.x-.384,a.y+.075,a.z];
       const x=input[0]-.068-a.floor*.042;
       line([out,[out[0],.41,2.392],[x,.41,2.392],[x,.41,a.z],[x,input[1],a.z],input],"P-"+a.id,"dc",colors.dc);
@@ -249,7 +249,7 @@ globalThis.instalacion3D=(()=>{
   }
   function detail(id,plan){
     const m=plan.masters.find(a=>a.id===id);
-    if(m?.zone)return [m.zone+" · "+m.id,m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 para el conteo de cañas.":""),"DXMR110-8K","Maestro IO-Link"];
+    if(m?.zone)return [m.zone+" · "+m.id,m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?plan.cfg.profile==="dual"?"P1 a P4 para EN-03 y EN-04. P5 y P6 para conteo.":"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 para el conteo de cañas.":""),"DXMR110-8K","Maestro IO-Link"];
     if(m)return ["Maestro · piso "+m.floor,m.ports.length+" de 8 puertos activos. Entradas clase A, alimentación de 24 V y dos puertos de red. Se monta fuera de la cámara, hasta 70 °C y sin condensación.","Banner DXMR110-8K · "+id,"Maestro IO-Link"];
     const p=plan.ports.find(a=>id==="VT-"+a.uid||id==="IO-"+a.uid);
     if(p?.count)return [p.uid,"Detector de paso IO-Link propuesto. "+p.master+" / P"+p.port+" · "+p.required.toFixed(2)+" m con reserva. "+p.message+". Validar el intervalo entre cañas y el tiempo de respuesta.",p.uid,p.uid==="AC-IN"?"Entrada al acumulador":"Salida del acumulador"];

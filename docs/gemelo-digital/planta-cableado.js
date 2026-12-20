@@ -10,28 +10,31 @@ globalThis.plantaCableado=(() => {
   function group(area,key,left,right,base,count,first=1){
     const prefix=key.startsWith("S")?"SE":key;
     const paired=prefix==="SE"||area==="pre",stations=paired?count/2:count;
-    const margin=area==="pre"?0:.125,step=(right-left-2*margin)/stations;
-    return {area,key,left,right,base,paired,stations,trayY:base+.92,cabinetX:(left+right)/2,
+    // La cota transversal del TAS se aplica al cuerpo de la cámara. El herraje sobresale.
+    const depthScale=prefix==="SE"?2.5/3.152:1;
+    const margin=paired?0:.125,step=(right-left-2*margin)/stations;
+    return {area,key,left,right,base,paired,stations,depthScale,trayY:base+.92,cabinetX:(left+right)/2,
       fans:Array.from({length:count},(_,i)=>{
         const station=paired?Math.floor(i/2):i;
         return {id:prefix+"-"+String(first+i).padStart(2,"0"),station,
           zone:area==="pre"?Math.floor(i/4)+1:null,
           family:area==="pre"?(i%4<2?"MV2":"MV2/3"):paired?"MV1":area==="hu"?"Humidificador":"Enfriador",
-          x:left+margin+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64):0};
+          x:left+margin+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64)*depthScale:0};
       })};
   }
+  // Fig. 72 (Trieste). En metros. El reparto entre cabecera y separador es inferido.
   const groups=[
-    group("pre","PS",-8.35,-1.35,.36,pre),
-    ...floors.map((base,i)=>group(String(i+1),"S"+(i+1),-1.15,4.45,base,perFloor,i*10+1)),
+    group("pre","PS",-14.15,-2.15,.36,pre),
+    ...floors.map((base,i)=>group(String(i+1),"S"+(i+1),-1.15,12.85,base,perFloor,i*10+1)),
     // Estimación de dos motores HU. Las cuatro unidades EN provienen del caso UFBA.
-    group("hu","HU",4.65,6.65,.36,humid),
-    group("en","EN",6.95,10.55,.36,cool),
+    group("hu","HU",12.85,15.35,.36,humid),
+    group("en","EN",15.35,19.35,.36,cool),
   ];
   const byId=new Map(groups.flatMap(group=>group.fans.map(fan=>[fan.id,{fan,group}])));
   const trunkZ=1.71;
   const core=[-1.24,.56,2.05];
-  const dryerRiser=4.49;
-  const preRiser=-1.08;
+  const dryerRiser=12.89;
+  const preRiser=-2.1;
   const reserve=1.10;
   const serviceLength=.75;
   const standardIO=[2,5,10,15,20];
@@ -81,7 +84,7 @@ globalThis.plantaCableado=(() => {
     })));
     return {sections,gateways,routes,coreSwitch:{id:"SW-CEN",capacity:16,plcPort:9,pcPort:10}};
   }
-  function summarize(scale=3,gatewayCount=2) {
+  function summarize(scale=1,gatewayCount=2) {
     const network=topology(gatewayCount);
     const zone=groups.map(group=>{
       const runs=group.fans.map(fan=>metres(branch(fan,group),scale));

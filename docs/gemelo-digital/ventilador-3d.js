@@ -32,10 +32,14 @@ function clearPart(id) {
 }
 
 
-document.getElementById("front").addEventListener("click",()=>view.set({yaw:0,pitch:0}));
+document.getElementById("camera-action").addEventListener("change",event=>{
+  const action=event.target.value;
+  if(action==="in"||action==="out")view.zoom(action==="in"?1.18:1/1.18);
+  else view.set({yaw:0,pitch:action==="top"?Math.PI/2:0,pan:[0,0]});
+  event.target.value="";
+});
 document.getElementById("reset").addEventListener("click",()=>{clearPart();view.reset();});
-document.getElementById("less").addEventListener("click",()=>view.zoom(1/1.18));
-document.getElementById("more").addEventListener("click",()=>view.zoom(1.18));
+
 bindPan(document.getElementById("pan"),view);
 bindFullscreen(document.getElementById("fullscreen"),canvas.closest(".fan-layout"));
 const layer=document.getElementById("fan-layer");
@@ -48,7 +52,7 @@ function applyLayer() {
 {
   const {build,parts,airflow}=window.conjuntoSecador;
   const explode=byId("explode"),cutaway=byId("cutaway");
-  const list=byId("parts-list");
+
   const note=byId("part-note"),originalNote=note.textContent;
   const placement=query.get("equipo");
   const pre=/^PS-(0[1-9]|1[0-9]|20)$/.test(placement);
@@ -71,21 +75,7 @@ function applyLayer() {
     byId("dryer-link").href+="&equipo="+placement;
     byId("line-link").href+="?equipo="+placement;
   }
-  const buttons=["izquierdo","motor","derecho","caja","eje","soporte","sensores"];
-  if(pre)buttons.pop();
-  for(const key of buttons) {
-    const button=document.createElement("button");
-    button.type="button";
-    button.textContent=parts[key]?.[0]||"Sensores Banner";
-    button.dataset.part=key;
-    button.addEventListener("click",()=>{
-      const unselect=isolate.checked&&layer.value===key;
-      layer.value=unselect?"":key;
-      isolate.checked=!unselect;
-      update(true);
-    });
-    list.append(button);
-  }
+
   function update(reframe) {
     const key=layer.value, alone=isolate.checked&&key&&key!=="seleccion";
     if(key!=="seleccion")clearPart();
@@ -124,12 +114,15 @@ function applyLayer() {
       view.home({center:[x,y,z],span:[size,alone?size*1.04:4.19+gap*.6],yaw,pitch:alone?.29:.35});
     }
     note.textContent=compare?"Montaje propuesto · Un sensor por extremo sobre el escudo fijo. Selecciona I o D para identificarlo. Confirma la posición real con el despiece.":parts[key]?.[1]||(key==="sensores"?"Dos QM30VT3-KQP en el piloto. Cada sensor mide tres ejes y utiliza un puerto IO-Link. I y D indican el apoyo izquierdo y el derecho.":originalNote);
-    for(const button of list.children)button.setAttribute("aria-pressed",String(!!alone&&button.dataset.part===key));
+
   }
   supports.addEventListener("change",()=>{
     layer.value="";isolate.checked=false;update(true);
   });
-  layer.addEventListener("change",()=>update(true));
+  layer.addEventListener("change",()=>{
+    isolate.checked=!!layer.value&&layer.value!=="seleccion";
+    update(true);
+  });
   isolate.addEventListener("change",()=>update(true));
   explode.addEventListener("change",()=>update(true));
   byId("show-flow").addEventListener("change",()=>update(false));

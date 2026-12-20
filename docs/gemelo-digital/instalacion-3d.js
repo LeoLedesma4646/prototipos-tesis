@@ -50,6 +50,10 @@ globalThis.instalacion3D=(()=>{
       return fit([4.12,1.82,2.01],14.75,4.24,-.31,.205);
     if(isolated&&layer==="iol"&&modules.length)
       return fit([5.85,floor?modules[0].y+.12:2.16,.61],14.75,floor?3.92:4.95,-.36,floor?.78:.40);
+    if(isolated&&layer==="red"&&modules.length===1&&points.length<=2){
+      const end=Math.max(modules[0].x,...points.map(p=>p.fan.x));
+      return fit([(end-2.5)/2,1.76,1],end+4.4,5.05,-.30,.31);
+    }
     if(isolated&&layer==="ruta"&&points.length){
       const max=Math.max(...points.map(p=>p.fan.x),...chain.map(m=>m.x));
       return fit([(max-2.38)/2,1.92,.92],max+4.03,4.98,-.29,.29);
@@ -137,9 +141,9 @@ globalThis.instalacion3D=(()=>{
         cube(plus(origin,[0,.027*r,0]),[.098*r,.016*r,.094*r],selected?"#c58c2b":colors.iol);
         cube(plus(origin,[.016*r,.038*r,0]),[.043*r,.006*r,.036*r],"#dadcd4");
         for(const dx of [-.039,.039])cube(plus(origin,[dx*r,.037*r,.034*r]),[.01,.006,.01],"#bfc9c7");
-        const hint=layer==="sensores"||layer==="ruta"||frame==="piso"&&selected;
+        const hint=net.pilotMode(plan.cfg.profile)&&isolated||layer==="sensores"||layer==="ruta"||frame==="piso"&&selected;
         if(hint&&(row.side==="I"||layer==="ruta"||net.pilotMode(plan.cfg.profile)))
-          tag(origin,sid,row.motor+(layer==="ruta"||net.pilotMode(plan.cfg.profile)?" · "+side:""),sign*.2,colors.iol);
+          tag(origin,sid,row.motor+(layer==="ruta"||net.pilotMode(plan.cfg.profile)?" · "+side:""),sign*(net.pilotMode(plan.cfg.profile)?.94:.2),colors.iol);
       });
       const pinx=a.x-.204+((port-1)%4)*.136;
       const pin=[pinx,a.y+(port>4?.229:-.229),a.z];

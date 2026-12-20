@@ -7,10 +7,10 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pavan-12">
+  <link rel="stylesheet" href="vistas-3d.css?v=vista-16">
   <script defer src="escena-3d.js?v=pavan-13"></script>
   <script defer src="conjunto-3d.js?v=apoyos-14"></script>
-  <script defer src="ventilador-3d.js?v=apoyos-14"></script>
+  <script defer src="ventilador-3d.js?v=vista-16"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -45,19 +45,22 @@
             <p class="muted touch-guide">Un dedo gira · Dos desplazan · Pellizca para acercar o alejar. En pantalla completa horizontal toca una pieza para ver su ficha o el fondo para salir.</p>
           </div>
           <div class="view-tools" aria-label="Controles de la vista">
-            <button class="button secondary" type="button" id="front">Frontal</button>
+          <select id="camera-action" aria-label="Cambiar vista o zoom">
+            <option value="" disabled selected>Vista y zoom</option>
+            <option value="front">Frontal</option><option value="top">Superior</option>
+            <option value="in">Acercar +</option><option value="out">Alejar −</option>
+          </select>
             <button class="button secondary" type="button" id="pan" aria-pressed="false">Panear</button>
             <button class="button secondary" type="button" id="reset">Restablecer</button>
-            <button class="button secondary zoom" type="button" id="less" aria-label="Alejar">−</button>
-            <button class="button secondary zoom" type="button" id="more" aria-label="Acercar">+</button>
+
             <button class="button secondary full-view" type="button" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
           </div>
         </div>
         <div class="viewer-layer">
           <label class="layer-control">
-            <span>Resaltar</span>
+            <span>Explorar</span>
             <select id="fan-layer" aria-label="Resaltar pieza del ventilador">
-              <option value="">Todo</option>
+              <option value="">Conjunto completo</option>
               <option value="seleccion">Elementos seleccionados</option>
               <option value="izquierdo">Ventilador izquierdo</option>
               <option value="derecho">Ventilador derecho</option>
@@ -69,7 +72,7 @@
               <option value="sensores">Sensores Banner</option>
             </select>
           </label>
-          <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
+          <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Solo esta pieza</label>
           <label class="wiring-toggle"><input type="checkbox" id="show-flow" checked>Flujo de aire</label>
           <label class="wiring-toggle"><input type="checkbox" id="explode">Separar piezas</label>
           <label class="wiring-toggle"><input type="checkbox" id="cutaway">Ver álabes</label>
@@ -101,9 +104,7 @@
 
       </section>
       <section class="panel trial-panel twin-side">
-        <h2>Explorar el conjunto</h2>
-        <p class="muted">Elige una pieza para verla sola. Pulsa de nuevo para volver al conjunto.</p>
-        <div id="parts-list"></div>
+        <p id="part-note" class="trial-note" role="status">Elige una pieza para aislarla o toca el modelo para identificarla. La salida tangencial se orienta hacia la batería como hipótesis de montaje.</p>
         <p id="part-note" class="trial-note" role="status">Cada turbina aspira por la boca circular y descarga hacia abajo por la salida tangencial. La orientación hacia la batería es una hipótesis de montaje.</p>
         <details id="supports-guide">
           <summary>¿Por qué medir en dos puntos?</summary>

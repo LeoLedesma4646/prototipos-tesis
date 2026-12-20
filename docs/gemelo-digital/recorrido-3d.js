@@ -26,7 +26,7 @@ window.recorrido3D=(()=>{
     ["sec","Secado",-1.15,12.85,"En cada piso hay cuatro pares de motores. Cada par ocupa el ancho de la cámara y mueve cuatro turbinas sobre dos bandas de pasta."],
     ["hu","Humidificado",hu.left,hu.right,"El aire recircula sobre las cañas. Dos motores y la distribución de las boquillas son propuestas por validar."],
     ["en","Enfriado",en.left,en.right,"Cuatro conjuntos impulsan el aire a través de baterías frías antes de descargar las cañas al acumulador."],
-    ["acumulado","Acumulador de cañas",rackStart,rackEnd,"Seis niveles independientes según la figura 80. La carga y descarga se realizan en extremos opuestos. La ocupación representada es ilustrativa."],
+    ["acumulado","Acumulador de cañas",rackStart,rackEnd,"Seis niveles independientes según la figura 80. Las hebras siguen enteras hasta el corte. La carga y descarga se realizan en extremos opuestos. La ocupación representada es ilustrativa."],
     ["peinado","Peinado",rackEnd,rackEnd+1.65,"Se ordenan los hilos para preparar su separación y corte."],
     ["sierra","Corte",rackEnd+1.65,rackEnd+4,"Se retira la pasta de las cañas, se corta a longitud y se separan los arquillos."],
     ["envasado","Envasado",11.4,12.75,"La bobina de película alimenta el envasado de las porciones de pasta."],
@@ -98,6 +98,45 @@ window.recorrido3D=(()=>{
       }
     }
   }
+  // Cerramiento ilustrativo con visores abiertos. Los extremos dejan libre el paso de producto.
+  function guards(m,s){
+    const high=s.id==="acumulado",n=high?10:2;
+    const top=high?5.5:1.62,z=high?1.284:1.32;
+    const pitch=s.width/n,rows=high?3:1,base=high?.12:.42,h=(top-base)/rows;
+    for(let k=0;k<n;k++){
+      const x=s.left+(k+.5)*pitch;
+      m.box([x,top-.025,0],[pitch-.012,.05,2*z],"#b3bec1");
+      for(const d of [-1,1])for(let j=0;j<rows;j++){
+        const y=base+(j+.5)*h;
+        const slab=(dx,dy,w,v,c)=>m.box([x+dx,y+dy,d*z],[w,v,.045],c);
+        const shade=k%2?"#c9d2d4":"#c5cfd1";
+        slab(0,-.36*h,pitch-.012,.28*h,shade);
+        slab(0,.36*h,pitch-.012,.28*h,shade);
+        for(const side of [-1,1])slab(side*.417*pitch,0,.166*pitch-.012,.44*h,shade);
+        slab(0,-.445*h,pitch-.014,.045,rail);
+        m.box([x+.412*pitch,y,d*(z+.034)],[.037,.18,.046],dark);
+      }
+    }
+  }
+  // Caña redonda y hebras discontinuas a lo ancho. Se mantienen colgadas hasta el peinado.
+  function loadedRod(m,x,y,detail){
+    const r=.023;
+    m.ring([x,y,0],[[-1.19,0],[-1.19,r],[1.19,r],[1.19,0]],edge,detail?8:5,.25);
+    const strands=detail?16:12,per=strands/4;
+    for(let i=0;i<strands;i++){
+      const z=-1.04+Math.floor(i/per)*.56+(i%per)*.40/(per-1);
+      const w=detail?.016:.022;
+      const bottom=y-.64+(i%3)*.003;
+      const strip=(a,b,c,d,color)=>m.face([[a,b,z-w],[c,d,z-w],[c,d,z+w],[a,b,z+w]],color);
+      for(const sign of [-1,1]){
+        const side=x+sign*.024;
+        strip(side,y,side,bottom,i%2?gold:straw);
+        if(detail)strip(side,y,x,y+.028,straw);
+      }
+      // Perfil transversal para conservar el espesor en vista lateral.
+      m.face([[x-.009,y,z],[x+.009,y,z],[x+.009,bottom,z],[x-.009,bottom,z]],gold);
+    }
+  }
   // Trieste, figura 80. Dimensiones propias del bastidor. Cada carro atiende un nivel.
   function rack(m,s,opts){
     const {left:a,right:b,x}=s, detailed=opts.frame!=="general";
@@ -125,15 +164,9 @@ window.recorrido3D=(()=>{
         }
         const qty=[12,22,17,9,19,6][j];
         const step=detailed?1:2;
-        if(opts.pasta)for(let k=0;k<qty;k+=step){
-          const px=b-.92-.578*k;
-          box(px,y+.014,0,.056,.048,2.38,edge);
-          // Haces de hilos en vez de una caña por cada posición de la planta.
-          for(const side of [-1,1]){
-            const n=detailed?5:1;
-            for(let u=0;u<n;u++)box(px,y-.335,side*(.061+(u+.5)*.995/n),.056,.638,.915/n,(u+k)%2?straw:gold);
-          }
-        }
+        if(opts.pasta)m.mark("canas",()=>{
+          for(let k=0;k<qty;k+=step)loadedRod(m,b-.92-.578*k,y+.014,detailed);
+        });
         box(b-.78,y-.15,1.255,.245,.179,.14,dark);
         box(b-.78,y-.15,1.332,.165,.082,.02,j===2?lift:steel);
       });
@@ -153,6 +186,7 @@ window.recorrido3D=(()=>{
       box(a+.18,.707,side*1.13,.67,.068,.12,rail);
       box(b-.19,1.183,side*1.13,.66,.068,.12,rail);
     }
+    if(opts.panels)guards(m,s);
     if(opts.travel&&opts.frame!=="general")opts.arrow(m,[[a,.735,0],[guides[0],.735,0],[guides[0],levels[2],0],[guides[1],levels[2],0],[guides[1],1.21,0],[b,1.21,0]],"#96611a",[6,4]);
   }
   function drawStage(m,s,opts){
@@ -193,7 +227,7 @@ window.recorrido3D=(()=>{
         for(const a of [-1,1])b(a*(w/2-.103),.859,z,.06,.915,.062,edge);
       }
       if(id==="peinado"){
-        for(let a=-.65;a<.79;a+=.215)curtain(m,x+a,1.21,0,2.30,.62,17);
+        if(opts.pasta)m.mark("canas",()=>{for(let a=-.65;a<.79;a+=.215)loadedRod(m,x+a,1.21,opts.frame!=="general");});
         b(0,1.49,0,.123,.106,2.53,rail);
         for(let i=-1;i<=1;i+=.095)b(0,1.221,i,.031,.48,.038,edge);
       }else{
@@ -201,9 +235,17 @@ window.recorrido3D=(()=>{
         for(let a=-.96;a<1.08;a+=.15)b(a,.774,0,.08,.05,2.18,edge);
         for(const z of [-.95,-.46,0,.46,.95]){cyl(-.122,1.03,z,.24,.043,steel);cyl(-.122,1.03,z,.065,.09,dark);}
         cyl(-.122,1.03,0,.039,2.62,rail);
-        b(.24,.81,0,.331,.105,2.09,gold);
+        if(opts.pasta)m.mark("canas",()=>{
+          // Cada tramo horizontal termina antes del plano de un disco.
+          const limits=[-1.1,-.95,-.46,0,.46,.95,1.1];
+          for(let i=1;i<limits.length;i++){
+            const z=(limits[i-1]+limits[i])/2,length=limits[i]-limits[i-1]-.058;
+            for(let j=0;j<12;j++)b(.115+j*.049,.816+(j%2)*.008,z,.022,.033,length,j%2?straw:gold);
+          }
+        });
         b(-.127,1.32,0,.465,.105,2.322,edge);
       }
+      if(opts.panels)guards(m,s);
     }else if(id==="paleta"){
       for(const a of [-.468,0,.468])b(a,.068,0,.16,.136,1.269,"#a38360");
       for(let i=-.52;i<.64;i+=.205)b(0,.163,i,1.287,.062,.175,"#c9aa7a");
@@ -595,7 +637,7 @@ window.recorrido3D=(()=>{
     if(frame==="general")return {center:[(rackEnd+19-28.4)/2,3.65,0],span:[rackEnd+52,25],yaw:-.19,pitch:.32};
     if(frame==="acumulado"||frame==="corte"){
       const include=frame==="corte"?4:0;
-      return {center:[rackStart+7.5+include/2,2.74,0],span:[16.84+include,8.98],yaw:-.35,pitch:.265};
+      return {center:[rackStart+7.5+include/2,2.74,0],span:[16.84+include,8.98],yaw:-.59,pitch:.25};
     }
     if(frame==="presec")return {center:[-.65,1.84,0],span:[29.3,10.6],yaw:-.34,pitch:.37};
     if(frame==="pre")return {center:[groups[0].cabinetX,1.08,0],span:[14.5,6.4],yaw:-.19,pitch:.63};

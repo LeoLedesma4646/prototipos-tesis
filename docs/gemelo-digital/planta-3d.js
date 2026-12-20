@@ -177,12 +177,16 @@ const legacy=el("legacy-mode");
 const isNet=()=>Object.hasOwn(installation.layers,plantLayer.value);
 const dryerView=()=>["sec","piso"].includes(currentFrame);
 const stockView=()=>["acumulado","corte"].includes(currentFrame);
+const finishing=()=>stockView()||["peinado","sierra"].includes(currentFrame);
+const hasPanels=()=>finishing()||canWire()&&currentFrame!=="piso";
+let fromQuote=false;
 const hasSec=()=>dryerView()||stockView()||["general","presec","pre","hu","en","clima"].includes(currentFrame);
-const netPlan=()=>dryerView()?banner.plan:currentFrame==="presec"?banner.combined :banner.line;
+const netPlan=()=>fromQuote?banner.budget.net:dryerView()?banner.plan:currentFrame==="presec"?banner.combined:banner.line;
 const wiring=()=>hasSec()&&!legacy.checked&&(isNet()||allWiring.checked);
 const thermalLayer=()=>["serpentin","canas","retorno","extraccion","humedad","ambiente"].includes(plantLayer.value);
 const motorLayer=()=>plantLayer.value==="ventilador"||legacy.checked&&plantLayer.value==="sensores";
 for(const [key,title] of Object.entries(installation.layers))el("net-layers").append(new Option(title,key));
+
 for(const [key,title] of [["serpentin","Baterías"],["canas","Cañas y pasta"],["retorno","Deflectores de retorno"],["extraccion","Extracción de humedad"],["humedad","Regulación de humedad"],["ambiente","Sondas T y HR y cableado"]])plantLayer.add(new Option(title,key));
 function ensureSec(id){
   if(!dryerView()&&!(currentFrame==="general"&&area.value.match(/^[123]$/)))return;
@@ -195,7 +199,7 @@ function showNet(type,id,scroll=true){
   if(id&&(!dryerView()||currentFrame==="piso"&&groupOf(id).area!==area.value)||!hasSec())frame("sec");
   if(stockView()&&type==="ruta")type="red";
   ensureSec(id);
-  el("cables-toggle").hidden=false;
+  el("cables-toggle").hidden=true;
   plantLayer.value=type;
   allWiring.checked=true;
   isolateLayer.checked=true;
@@ -214,11 +218,20 @@ function syncNet(){
   el("legacy-flag").hidden=!legacy.checked;
   for(const btn of document.querySelectorAll("[data-network]"))btn.setAttribute("aria-pressed",String(on&&(btn.id==="net-start"||btn.dataset.network===(type||"red"))));
   const hide=on&&isNet()&&isolateLayer.checked;
-  el("pasta-toggle").hidden=hide||!(canWire()||stockView()||currentFrame==="air");
-  el("net-tools").querySelector('[data-network="ruta"]').hidden=stockView();
+  el("pasta-toggle").hidden=hide||!(canWire()||finishing()||currentFrame==="air");
+  const control=el("plant-layer-control");
+  if(on){
+    if(control.parentNode!==el("network-dock"))el("network-dock").append(control);
+  }else if(control.parentNode===el("network-dock"))el("layer-dock").after(control);
+  control.querySelector("span").textContent=on?"Capa IoT":"Resaltar";
+  el("net-start").hidden=!hasSec()||legacy.checked;
+  el("cables-toggle").hidden=!legacy.checked||!canWire();
+  el("quote-mirror").hidden=!fromQuote;
+  if(fromQuote)el("quote-mirror").textContent=el("b-quote-total").textContent+" · "+banner.budget.ports.length+(banner.budget.ports.length===1?" sensor":" sensores");
+  el("b-tune").textContent=fromQuote?"Volver al presupuesto":"Configurar red";
   el("b-tune").href="#banner-panel";
   el("open-toggle").hidden=hide||!canWire()||thermalLayer()||motorLayer()||plantLayer.value==="motores";
-  el("panels-toggle").hidden=on||!canWire()||currentFrame==="piso";
+  el("panels-toggle").hidden=on||!hasPanels();
   el("route-toggle").hidden=on||external()||(!stockView()&&!visibleGroups().length&&!!layout.step(currentFrame)&&currentFrame!=="air");
   if(!on)return;
   const plan=netPlan();
@@ -453,6 +466,7 @@ function select(id) {
   el("air-key").hidden=currentFrame!=="air"||!el("show-route").checked||!!plantLayer.value;
   el("wire-key").hidden=!(legacy.checked&&canWire()&&allWiring.checked||external());
   const url=new URL(location.href);
+  if(fromQuote)url.hash="";
   url.searchParams.set("alcance",el("b-scope").value);
   const located=!el("location-tools").hidden;
   url.searchParams.delete("hum");
@@ -544,6 +558,7 @@ function focusSelectedFrame() {
 }
 function frame(name) {
   if(!available(name))name="general";
+  fromQuote=false;
   const keep=wiring()&&["sec","piso"].includes(name)&&currentFrame!==name;
   const previous=plantLayer.value,alone=isolateLayer.checked;
   if(["io","central"].includes(name))legacy.checked=true;
@@ -567,8 +582,8 @@ function frame(name) {
   el("location-tools").hidden=!groups.length;
   el("cables-toggle").hidden=legacy.checked?!canWire():!hasSec();
   el("pasta-toggle").hidden=!(canWire()||name==="air");
-  el("panels-toggle").hidden=!canWire()||name==="piso";
-  el("show-panels").checked=false;
+  el("panels-toggle").hidden=!hasPanels();
+  if(!hasPanels())el("show-panels").checked=false;
   el("label-toggle").hidden=external();
   el("route-toggle").hidden=external()||(!groups.length&&!!layout.step(name));
   el("show-route").checked=name==="air";
@@ -591,23 +606,25 @@ function applyLayer() {
       k==="humedad"?!(["general","hu","clima"].includes(currentFrame)||currentFrame==="air"&&area.value==="hu"):
       k==="ambiente"?!["general","hu","en","clima"].includes(currentFrame):
       k==="serpentin"&&(currentFrame==="hu"||currentFrame==="air"&&area.value==="hu")?true:
-      ["serpentin","retorno","canas"].includes(k)?!(canWire()||currentFrame==="air"):
+      k==="canas"?!(canWire()||finishing()||currentFrame==="air"):
+      ["serpentin","retorno"].includes(k)?!(canWire()||currentFrame==="air"):
       !canWire()&&!["","seleccion"].includes(k);
   }
   if(plantLayer.selectedOptions[0]?.disabled)plantLayer.value="";
   const type=plantLayer.value;
   inspector.mode(type==="seleccion");
-  el("plant-isolate-control").hidden=!type||wiring()&&isNet()&&currentFrame==="general";
+  el("plant-isolate-control").hidden=!type||wiring()&&isNet();
   view.highlight(wiring()&&isNet()?"":type,isolateLayer.checked);
 }
 function setLayer(){
   const type=plantLayer.value;
   if(type!=="seleccion")resetInspector();
+  if(!isNet())fromQuote=false;
   if(!type)isolateLayer.checked=false;
   if(type==="motores")isolateLayer.checked=true;
   if(!legacy.checked){
     allWiring.checked=isNet()||type==="seleccion"&&allWiring.checked;
-    if(isNet()){ensureSec();isolateLayer.checked=!(type==="red"&&currentFrame==="general");}
+    if(isNet()){ensureSec();isolateLayer.checked=fromQuote||!(type==="red"&&currentFrame==="general");}
     if(thermalLayer()){isolateLayer.checked=true;el("hide-pasta").checked=false;}
   }else if(type==="cables")allWiring.checked=true;
   if(motorLayer())active=type==="sensores"?"pt100":"ventilador";
@@ -628,7 +645,7 @@ for(const id of ["show-labels","control-wires","show-dimensions","show-route","h
   if(id==="show-dimensions")el("show-labels").checked=!el(id).checked;
   if(id==="show-labels"&&el(id).checked)el("show-dimensions").checked=false;
   if(id==="open-chamber"&&el(id).checked)el("show-panels").checked=false;
-  if(id==="show-panels"&&el(id).checked)el("open-chamber").checked=false;
+  if(id==="show-panels")el("open-chamber").checked=!el(id).checked;
   if(id==="show-panels"&&el(id).checked&&plantLayer.value){plantLayer.value="";setLayer();return;}
   if(id==="all-wiring"){
     if(!legacy.checked){if(wiring())ensureSec();plantLayer.value="";isolateLayer.checked=false;resetInspector();applyLayer();focusSelectedFrame();}
@@ -656,11 +673,14 @@ for(const [id,label,a,b] of layout.blocks){
   stages.append(group);
 }
 stages.addEventListener("change",()=>{if(stages.value)frame(stages.value);});
-el("front").addEventListener("click",()=>view.set({yaw:0,pitch:0,pan:[0,0]}));
-el("top").addEventListener("click",()=>view.set({yaw:0,pitch:Math.PI/2,pan:[0,0]}));
+document.getElementById("camera-action").addEventListener("change",event=>{
+  const action=event.target.value;
+  if(action==="in"||action==="out")view.zoom(action==="in"?1.18:1/1.18);
+  else view.set({yaw:0,pitch:action==="top"?Math.PI/2:0,pan:[0,0]});
+  event.target.value="";
+});
 el("reset").addEventListener("click",()=>{resetInspector();focusSelectedFrame();select(active);});
-el("less").addEventListener("click",()=>view.zoom(1/1.18));
-el("more").addEventListener("click",()=>view.zoom(1.18));
+
 bindPan(el("pan"),view);
 bindFullscreen(el("fullscreen"),canvas.closest(".viewer-panel"));
 const query=new URLSearchParams(location.search);
@@ -779,8 +799,28 @@ function renderMetering() {
 scaleField.addEventListener("input",renderMetering);
 gateways.addEventListener("change",renderMetering);
 let initialized=false;
+function viewQuote(scroll=true){
+  legacy.checked=false;
+  const q=banner.budget;
+  frame(q.scope==="pilot"?"sec":q.scope);
+  fromQuote=true;
+  plantLayer.value="red";
+  allWiring.checked=true;
+  isolateLayer.checked=true;
+  ensureSec(q.net.cfg.pilot);
+  resetInspector();applyLayer();focusSelectedFrame();select("");
+  if(scroll){
+    canvas.closest(".viewer-panel").scrollIntoView({block:"start"});
+    el("net-only").focus({preventScroll:true});
+  }
+}
 banner.init((plan,key)=>{
   if(!initialized)return;
+  if(fromQuote&&wiring()){
+    if(["scope","profile","pilot"].includes(key))viewQuote(false);
+    else{resetInspector();focusSelectedFrame();select("");}
+    return;
+  }
   if(wiring()){
     if(key==="scope"||key==="profile"&&redBanner.pilotMode(plan.cfg.profile)){
       const target=el("b-view").dataset.scope;
@@ -795,7 +835,9 @@ el("net-only").addEventListener("click",()=>{
   resetInspector();applyLayer();select("");
 });
 for(const btn of document.querySelectorAll("[data-network]"))btn.addEventListener("click",()=>{
+  if(btn.id==="b-view"){viewQuote();return;}
   if(btn.id==="net-start"&&wiring()&&currentFrame==="general"){
+    fromQuote=false;
     plantLayer.value="";allWiring.checked=false;isolateLayer.checked=false;
     resetInspector();applyLayer();select("");
   }else if(btn.id==="net-start"&&wiring())frame(currentFrame);

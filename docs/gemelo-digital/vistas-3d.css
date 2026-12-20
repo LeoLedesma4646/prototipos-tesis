@@ -368,3 +368,59 @@ body.vistas-3d { --ink:#20272b; --accent:#334951; --muted:#56626a; --border:#e0e
 .immersive .scene-inspector .inspector-dismiss{top:0;right:0;border:0;width:36px;min-height:36px;background:white}
 .leave-immersive{position:absolute;top:max(.5rem,env(safe-area-inset-top));right:max(.5rem,env(safe-area-inset-right));z-index:3;
   width:44px;height:44px;background:#fff;color:#284750;border:1px solid #ccdadd;border-radius:50%;font-size:1.4rem}
+
+/* Las áreas y las cámaras comparten la misma barra de herramientas. */
+.vistas-3d .process-labels{display:flex;gap:.38rem;flex-wrap:wrap;border-bottom:1px solid #e3e8ed;margin:0 0 .8rem}
+.vistas-3d .process-labels button,.vistas-3d .view-tools .button,.vistas-3d .view-tools select,.vistas-3d #stage-select,.vistas-3d #network-dock select{min-height:36px;border-radius:6px;font-size:.84rem}
+.vistas-3d .process-labels #stage-select{width:auto;flex:0 1 14rem;max-width:15rem;min-width:0}
+.vistas-3d #net-start{margin-left:auto}
+.vistas-3d #net-only{border-color:#536877;font-weight:600}
+.vistas-3d .net-tools{border:0;padding:0;justify-content:flex-start;align-items:center;gap:.7rem}
+.vistas-3d .net-tools a{margin-left:auto}
+#quote-mirror{font-size:.85rem;font-weight:550;color:#34485c}
+.vistas-3d .fan-layout{grid-template-columns:minmax(0,1fr);gap:.65rem}
+.vistas-3d .fan-layout .twin-side{display:flex;align-items:center;gap:1rem;padding:.75rem 1rem;flex-wrap:wrap}
+.vistas-3d .twin-side h2{display:none}
+.vistas-3d .twin-side a{width:auto;margin:0}
+.vistas-3d .twin-side .trial-note{flex:1 1 28rem;padding:0;background:white;margin:0;font-size:.88rem}
+.vistas-3d .fan-layout:is(:fullscreen,.expanded-view) .twin-side{display:none}
+.vistas-3d .fan-layout:is(:fullscreen,.expanded-view){grid-template-rows:1fr}
+.vistas-3d #supports-guide{flex:1 0 100%;order:3;font-size:.86rem}
+#supports-guide summary,#b-options summary{cursor:pointer;color:#294f68;font-weight:550}
+.vistas-3d .viewer-layer{gap:.65rem 1rem}
+.vistas-3d .view-tools{align-items:center}
+.vistas-3d .view-tools .button,.vistas-3d .view-tools select{min-height:36px}
+.vistas-3d #banner-panel .quote-head{background:#fff;border:1px solid #d8e0e6;border-radius:8px;padding:.9rem 1rem}
+#b-options .net-grid{margin-top:.75rem}
+#b-view{color:white;background:#233f53;border:1px solid #233f53}
+#b-view:hover{background:#152e40}
+#b-view:disabled{opacity:.6}
+@media(max-width:740px){
+ .vistas-3d .process-labels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32rem}
+ .vistas-3d .process-labels>button:nth-child(n),.vistas-3d #net-start{grid-column:auto;margin:0;font-size:.79rem}
+ .vistas-3d .process-labels #stage-select{width:100%;max-width:none;grid-column:1/-1;font-size:.81rem}
+ .vistas-3d .process-labels:has(#net-only:not([hidden])) #stage-select{grid-column:1/-1}
+ .vistas-3d .process-labels:has(#net-only[hidden]) #net-start{grid-column:1/-1}
+ .vistas-3d .net-tools{gap:.28rem}
+ .vistas-3d .net-tools .layer-control{max-width:100%}
+ .vistas-3d #network-dock select{max-width:12rem}
+ .vistas-3d .view-tools{gap:.26rem}
+ .vistas-3d .view-tools select,.vistas-3d .view-tools .button.secondary{font-size:.79rem}
+ .vistas-3d .viewer-layer{gap:.35rem .65rem}
+ .vistas-3d .twin-side a{flex:1 1 9rem}
+ .vistas-3d .fan-layout .twin-side{gap:.65rem}
+ #banner-panel .net-actions{width:100%}
+ #banner-panel .net-actions button{flex:1 0 auto}
+}
+
+.vistas-3d #network-dock{max-width:100%}
+.vistas-3d #network-dock label{max-width:100%;flex-wrap:wrap}
+@media(max-width:740px){
+ .vistas-3d .model-subtitle{display:none}
+ .vistas-3d .process-labels{gap:.28rem;padding-bottom:.45rem;margin-bottom:.55rem}
+ .vistas-3d .process-labels:has(#net-only[hidden]):has(#net-start:not([hidden])) #stage-select{grid-column:1}
+ .vistas-3d .process-labels:has(#net-only[hidden]) #net-start{grid-column:2}
+ .vistas-3d .process-labels #stage-select{font-size:.77rem}
+ .vistas-3d .view-locations h2{font-size:.95rem}
+ .vistas-3d #network-dock select{max-width:11.45rem}
+}

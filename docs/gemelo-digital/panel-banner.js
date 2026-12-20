@@ -20,7 +20,8 @@ globalThis.panelBanner=(()=>{
     if(byProfile&&!pilotMode(prof.value)&&scope.value==="pilot")scope.value="sec";
     const one=scope.value==="pilot";
     if(one!==pilotMode(prof.value))prof.value=one?(prof.value==="base"?"single":"pilot"):(prof.value==="single"?"base":"plus");
-    for(const opt of prof.options)opt.hidden=one!==pilotMode(opt.value);
+    // Los dos alcances del secador comparten el selector. Elegir 2 en total activa el piloto.
+    for(const opt of prof.options)opt.hidden=!["sec","pilot"].includes(scope.value)&&pilotMode(opt.value);
     item("pilot").disabled=!one&&prof.value!=="plus";
     item("view").dataset.scope=one?"sec":scope.value;
     item("pilot-only").hidden=!one;
@@ -61,7 +62,7 @@ globalThis.panelBanner=(()=>{
         const input=node("input");Object.assign(input,{type:"number",min:"0",step:"any",placeholder:"Por cotizar"});
         input.dataset.unit=k;input.setAttribute("aria-label","USD · "+label);
         const row=addRow(extraBody,[label,"",input,""]);
-        input.oninput=()=>refresh(false);
+        input.oninput=()=>notify(refresh(false),"prices");
         addFields.set(k,{row,input});
       }
       const {row,input}=addFields.get(k);row.hidden=false;row.cells[1].textContent=fmt(units,3);
@@ -75,6 +76,9 @@ globalThis.panelBanner=(()=>{
     const combined=q.subtotal==null?null:Math.round((q.subtotal+additionalUSD)*100)/100;
     const invalidInput=bad||wrong;
     item("quote-export").disabled=invalidInput;
+    item("view").disabled=invalidInput;
+    item("view").textContent="Visualizar en 3D · "+q.ports.length+(q.ports.length===1?" sensor":" sensores");
+    item("view").title=scopes[scope]+" · "+profiles[q.profile]+" · Solo infraestructura IoT";
     item("quote-detail").replaceChildren();
     const parts=q.items.map(([label,qty,unit])=>{
       const amount=Number.isFinite(unit)?Math.round(qty*unit*100)/100:null;
@@ -85,6 +89,9 @@ globalThis.panelBanner=(()=>{
     item("quote-status").textContent=invalidInput?"Corrige los valores marcados.":q.pending?
       q.pending+" rutas sin precio o sin extensión apta. "+(q.long?"Hay "+q.long+" que superan 20 m.":"Revisa las longitudes y precios M12."):
       open?"Subtotal con precios disponibles. Faltan "+open+" partidas opcionales.":"Total de las partidas ingresadas.";
+    if(!invalidInput&&pilotMode(q.profile)){
+      item("quote-status").textContent="Secador · "+config.pilot+" · "+q.ports.length+(q.ports.length===1?" sensor":" sensores")+" y 1 maestro. "+item("quote-status").textContent;
+    }
     item("quote-info").textContent=fmt(q.io,2)+" m de IO-Link con reserva · "+fmt(q.eth,2)+" m de Ethernet · "+fmt(q.dc,2)+" m de 24 V · "+q.net.switchPorts+
       " puertos de switch."+(q.count?" Dos puertos IO-Link se reservan para el acumulador. Los dos detectores y sus cables se cotizan aparte.":"");
     item("summary").replaceChildren(card("Motores",q.motors),card("Sensores",q.ports.length),card("Maestros",q.masters),
@@ -320,7 +327,7 @@ globalThis.panelBanner=(()=>{
       const label=node("label",key==="sensor"?"Sensor":key==="master"?"Maestro":"M12 de "+key+" m");
       const field=priceFields[key]=node("input");
       Object.assign(field,{type:"number",min:"0",max:"100000",step:"any",value:defaults.prices[key]??"",placeholder:"Por cotizar",id:"b-price-"+key});
-      field.addEventListener("input",()=>refresh(false));
+      field.addEventListener("input",()=>onChange(refresh(false),"prices"));
       label.append(field);item("prices").append(label);
     }
     item("export").addEventListener("click",exportCSV);

@@ -7,17 +7,17 @@
   <title>Línea GEA PAVAN 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pavan-12">
+  <link rel="stylesheet" href="vistas-3d.css?v=vista-16">
   <script defer src="escena-3d.js?v=pavan-13"></script>
   <script defer src="planta-equipos-3d.js?v=pavan-12"></script>
   <script defer src="planta-cableado.js?v=pavan-12"></script>
   <script defer src="conjunto-3d.js?v=apoyos-14"></script>
   <script defer src="trieste-3d.js?v=pavan-12"></script>
-  <script defer src="recorrido-3d.js?v=pavan-12"></script>
+  <script defer src="recorrido-3d.js?v=vista-16"></script>
   <script defer src="red-banner.js?v=pavan-12"></script>
-  <script defer src="instalacion-3d.js?v=pavan-12"></script>
-  <script defer src="panel-banner.js?v=pavan-12"></script>
-  <script defer src="planta-3d.js?v=pavan-13"></script>
+  <script defer src="instalacion-3d.js?v=vista-16"></script>
+  <script defer src="panel-banner.js?v=vista-16"></script>
+  <script defer src="planta-3d.js?v=vista-16"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -36,39 +36,31 @@
         <p class="mode">GEA PAVAN · Pasta larga</p>
         <h1>Línea de producción en 3D</h1>
         <a class="budget-jump" href="#trieste">Guía técnica de Trieste</a> · <a class="budget-jump" href="#banner-panel">Presupuesto IoT</a>
-        <p class="muted">Línea Pavan de pasta larga · Tres pisos de secado, dos cámaras finales y acumulador de cañas. Modelo de referencia.</p>
+        <p class="muted model-subtitle">Tres pisos de secado, dos cámaras finales y acumulador de cañas. Modelo de referencia.</p>
       </div>
     </section>
     <section class="panel viewer-panel" aria-labelledby="scope-label">
       <div class="process-labels" aria-label="Aislar un área de la planta">
         <button type="button" data-frame="general" aria-pressed="true">Línea completa</button>
-        <button type="button" data-frame="fig72" aria-pressed="false">Plano 72</button>
-        <button type="button" data-frame="inicio" aria-pressed="false">Prensa y mezcla</button>
-        <button type="button" data-frame="sec" aria-pressed="false">Solo secador</button>
-        <button type="button" data-frame="piso" aria-pressed="false">Un piso</button>
         <button type="button" data-frame="pre" aria-pressed="false">Presecado</button>
-        <button type="button" data-frame="hu" aria-pressed="false">Humidificado</button>
-        <button type="button" data-frame="en" aria-pressed="false">Enfriado</button>
-        <button type="button" data-frame="clima" aria-pressed="false">Ambas cámaras</button>
+        <button type="button" data-frame="sec" aria-pressed="false">Secador</button>
         <button type="button" data-frame="acumulado" aria-pressed="false">Acumulador</button>
-        <button type="button" data-frame="air" aria-pressed="false">Corte térmico</button>
         <select id="stage-select" aria-label="Aislar una etapa de producción">
-          <option value="" disabled selected>Aislar otra etapa</option>
+          <option value="" disabled selected>Más vistas y etapas</option>
+          <optgroup label="Vistas de conjunto">
+            <option value="fig72">Plano 72 · Trieste</option>
+            <option value="piso">Un piso del secador</option>
+            <option value="air">Corte térmico</option>
+            <option value="presec">Secador y presecado</option>
+          </optgroup>
         </select>
         <button type="button" id="net-start" data-network="red" aria-pressed="false">Red IoT</button>
         <button type="button" id="net-only" aria-pressed="false" hidden>Solo IoT</button>
 
       </div>
       <div class="net-tools" id="net-tools" hidden>
-        <div class="net-isolate" aria-label="Aislar componentes de la red">
-          <button type="button" data-network="red">Todo</button>
-          <button type="button" data-network="cables">Cables</button>
-          <button type="button" data-network="sensores">Sensores</button>
-          <button type="button" data-network="maestros">Maestros</button>
-          <button type="button" data-network="postes">Tótems y gabinete</button>
-          <button type="button" data-network="salida">Pasarela y nube</button>
-          <button type="button" data-network="ruta">Ruta del motor</button>
-        </div>
+        <div id="network-dock"></div>
+        <span id="quote-mirror" hidden></span>
         <a href="#banner-panel" id="b-tune">Configurar red</a>
       </div>
       <div class="viewer-top">
@@ -87,12 +79,14 @@
           </div>
         </div>
         <div class="view-tools" aria-label="Controles de la vista">
-          <button class="button secondary" type="button" id="front">Frontal</button>
-          <button class="button secondary" type="button" id="top">Superior</button>
+          <select id="camera-action" aria-label="Cambiar vista o zoom">
+            <option value="" disabled selected>Vista y zoom</option>
+            <option value="front">Frontal</option><option value="top">Superior</option>
+            <option value="in">Acercar +</option><option value="out">Alejar −</option>
+          </select>
           <button class="button secondary" type="button" id="pan" aria-pressed="false">Panear</button>
           <button class="button secondary" type="button" id="reset">Restablecer</button>
-          <button class="button secondary zoom" type="button" id="less" aria-label="Alejar">−</button>
-          <button class="button secondary zoom" type="button" id="more" aria-label="Acercar">+</button>
+
           <button class="button secondary full-view" type="button" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
         </div>
       </div>
@@ -125,6 +119,7 @@
         <label class="wiring-toggle" id="panels-toggle"><input type="checkbox" id="show-panels">Paneles exteriores</label>
         <label class="wiring-toggle" id="control-wires-toggle"><input type="checkbox" id="control-wires">Cables de temperatura y humedad</label>
         <label class="wiring-toggle" id="cables-toggle"><input type="checkbox" id="all-wiring">Red y cableado</label>
+        <div id="layer-dock" hidden></div>
         <label class="layer-control" id="plant-layer-control">
           <span>Resaltar</span>
           <select id="plant-layer" aria-label="Resaltar capa en la línea">
@@ -205,33 +200,41 @@
     <section class="panel evidence-panel net-panel" id="banner-panel" aria-labelledby="banner-title">
       <div class="head-net">
         <div><p class="net-kicker">Instrumentación de ventiladores</p><h2 id="banner-title">Presupuesto IoT</h2></div>
-        <div class="net-actions">
-          <button type="button" class="button secondary" data-network="red" data-scope="sec" id="b-view">Ver esta red en 3D</button>
-          <button type="button" class="button" id="b-quote-export">Descargar presupuesto CSV</button>
-        </div>
+        <a href="#b-compare" class="budget-jump">Comparar 11 escenarios</a>
       </div>
-      <p>Elige el área y cuántos apoyos medir por motor. Cada punto usa un Banner QM30VT3-KQP con cable M12. Cada maestro admite ocho puntos. El piloto está incluido en los despliegues.</p>
+      <p>Elige dónde instalar los sensores y cuántos apoyos medir. Un maestro admite ocho sensores.</p>
       <div class="net-grid" id="network-choices">
-        <label>Alcance<select id="b-scope">
-          <option value="pilot">Solo el motor piloto</option>
+        <label>Área<select id="b-scope">
+          <option value="pilot">Secador · solo piloto</option>
           <option value="sec" selected>Secador · 24 motores</option>
           <option value="presec">Secador + presecado · 44</option>
           <option value="general">Toda la línea · 50 motores</option>
         </select></label>
-        <label>Cobertura<select id="b-profile">
-          <option value="single">1 sensor en el piloto</option>
-          <option value="pilot">2 sensores en el piloto</option>
+        <label>Sensores<select id="b-profile">
+          <option value="single">1 en total · un apoyo</option>
+          <option value="pilot">2 en total · un motor</option>
           <option value="base" selected>1 sensor por motor</option>
-          <option value="plus">1 por motor y 2 en el piloto</option>
-          <option value="dual">2 sensores por motor</option>
+          <option value="plus">1 por motor + 1 en el piloto</option>
+          <option value="dual">2 por motor · ambos apoyos</option>
         </select></label>
         <label>Piloto ilustrativo<select id="b-pilot"></select></label>
-        <label>Red local<select id="b-topology"><option value="star">Ethernet en estrella</option><option value="chain">Ethernet en cadena</option></select></label>
+      </div>
+      <details id="b-options" class="metrado-detail">
+        <summary>Opciones de conexión</summary>
+        <div class="net-grid">
+          <label>Red local<select id="b-topology"><option value="star">Ethernet en estrella</option><option value="chain">Ethernet en cadena</option></select></label>
         <label>Enlace con la planta<select id="b-uplink"><option value="lan">Ethernet existente</option><option value="wifi">Puente Wi-Fi exterior</option></select></label>
         <label>Envío de datos<select id="b-edge"><option value="no">MQTT desde maestros</option><option value="yes">Pasarela con histórico</option></select></label>
-      </div>
+        </div>
+      </details>
       <p id="b-pilot-only" hidden>Un sensor permite empezar con un apoyo. Dos permiten comparar ambos lados del mismo motor. En ambos casos se usa un solo maestro.</p>
-      <div class="quote-head"><div><strong id="b-quote-total" aria-live="polite"></strong><p id="b-quote-status"></p></div><a href="#b-compare">Comparar 11 escenarios</a></div>
+      <div class="quote-head">
+        <div><strong id="b-quote-total" aria-live="polite"></strong><p id="b-quote-status"></p></div>
+        <div class="net-actions">
+          <button type="button" class="button primary" data-network="red" data-scope="sec" id="b-view">Visualizar en 3D</button>
+          <button type="button" class="button secondary" id="b-quote-export">Descargar CSV</button>
+        </div>
+      </div>
       <dl class="net-summary" id="b-summary" aria-live="polite"></dl>
       <p id="b-quote-info"></p>
       <p>Importes referenciales en USD. Los 50 motores incluyen 20 en presecado, 24 en secado, 2 propuestos en humidificado y 4 en enfriado. Se cotiza por motor y apoyo, independientemente del número de turbinas.</p>

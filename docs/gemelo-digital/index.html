@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#ffffff">
   <title>Gemelo digital del ventilador</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=casos-2">
+  <link rel="stylesheet" href="styles.css?v=piloto-1">
   <script defer src="twin-browser.js?v=casos-2"></script>
   <script defer src="app.js?v=casos-2"></script>
+  <script defer src="aislamiento.js?v=piloto-1"></script>
 </head>
 <body class="dashboard">
   <header class="bar">
@@ -154,6 +155,23 @@
         </div>
         <p id="ir-change" role="status">Sin evaluación · Introduce dos mediciones positivas y comparables.</p>
         <p class="muted">Comparación manual temporal. Se excluye del índice de salud, del pronóstico y de las exportaciones. <a href="https://www.megger.com/en/et-online/may-2020/the-missing-link-in-motor-condition-monitoring" target="_blank" rel="noopener">Guía de pruebas eléctricas de Megger</a></p>
+      </details>
+      <details class="card phase-panel" id="ir-pilot">
+        <summary>Predicción de aislamiento · Piloto con DAR e IP</summary>
+        <p>Estima la resistencia a tierra que podría registrar un ensayo al terminar el periodo de marcha. Requiere informes comparables de un solo motor y señales previas a cada parada. El archivo se procesa en esta pestaña y no se guarda.</p>
+        <div class="actions">
+          <a class="button secondary" id="ir-template" download="ensayos-aislamiento.csv">Plantilla CSV</a>
+          <label>Historial de ensayos <input type="file" accept=".csv,text/csv" id="ir-file"></label>
+        </div>
+        <div id="ir-result" role="status">Sin estimación · Carga ensayos de mantenimiento para evaluar el modelo.</div>
+        <details>
+          <summary>Qué datos registrar y cómo interpretar el intervalo</summary>
+          <p>Una fila por ensayo. Usa un código anónimo, fecha AAAA-MM-DD, el mismo protocolo y régimen. Mantén constantes el circuito medido, la tensión de ensayo y el criterio de corrección térmica. Separa periodos con rebobinado o cambios de equipo.</p>
+          <p>Resume las últimas 24 horas de marcha comparables anteriores al corte, sin solapar ventanas. Usa las medianas de vibración en mm/s RMS, RPM, corriente media en A y desbalance en %. Separa columnas con comas y decimales con punto.</p>
+          <p>Las últimas cuatro columnas son resistencias en MΩ a 30, 60 y 600 segundos y la lectura de 60 segundos corregida a la temperatura de referencia del informe. DAR = R60/R30 e IP = R600/R60. Solo si el protocolo incluye ambos ensayos. Deja esas cuatro columnas vacías en la última fila para solicitar una estimación.</p>
+          <p>La regresión usa señales de marcha y el ensayo anterior. Se recalcula con cada archivo. El mínimo experimental de 27 ensayos permite separar ajuste, calibración y prueba. La cobertura histórica puede cambiar y no garantiza el siguiente resultado.</p>
+          <p>Modelo exploratorio. No autoriza la puesta en servicio ni sustituye ensayos eléctricos. El índice general de salud se mantiene independiente.</p>
+        </details>
       </details>
     </section>
 

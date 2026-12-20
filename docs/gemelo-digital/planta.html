@@ -7,16 +7,16 @@
   <title>Línea GEA PAVAN 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pavan-4">
-  <script defer src="escena-3d.js?v=pavan-4"></script>
-  <script defer src="planta-equipos-3d.js?v=pavan-4"></script>
-  <script defer src="planta-cableado.js?v=pavan-4"></script>
-  <script defer src="conjunto-3d.js?v=pavan-4"></script>
-  <script defer src="recorrido-3d.js?v=pavan-4"></script>
-  <script defer src="red-banner.js?v=pavan-4"></script>
-  <script defer src="instalacion-3d.js?v=pavan-4"></script>
-  <script defer src="panel-banner.js?v=pavan-4"></script>
-  <script defer src="planta-3d.js?v=pavan-4"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-5">
+  <script defer src="escena-3d.js?v=pavan-5"></script>
+  <script defer src="planta-equipos-3d.js?v=pavan-5"></script>
+  <script defer src="planta-cableado.js?v=pavan-5"></script>
+  <script defer src="conjunto-3d.js?v=pavan-5"></script>
+  <script defer src="recorrido-3d.js?v=pavan-5"></script>
+  <script defer src="red-banner.js?v=pavan-5"></script>
+  <script defer src="instalacion-3d.js?v=pavan-5"></script>
+  <script defer src="panel-banner.js?v=pavan-5"></script>
+  <script defer src="planta-3d.js?v=pavan-5"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -34,7 +34,7 @@
       <div>
         <p class="mode">GEA PAVAN · Pasta larga</p>
         <h1>Línea de producción en 3D</h1>
-        <p class="muted">Secador de tres pisos con motores centrales y dos turbinas por motor. Distribución y medidas referenciales.</p>
+        <p class="muted">Secador de tres pisos con tres pares de motores por piso y dos turbinas por motor. Distribución y medidas referenciales.</p>
       </div>
     </section>
     <section class="panel viewer-panel" aria-labelledby="scope-label">
@@ -91,7 +91,7 @@
       <p class="viewer-instructions touch-guide">Desplaza con un dedo. Gira con dos dedos y sepáralos para acercar.</p>
       <div class="scene-stage">
         <canvas id="plant-canvas" class="model-canvas plant-canvas" tabindex="0" aria-label="Modelo 3D de la línea de pasta larga. Arrastra para girar y haz clic en un equipo para identificarlo.">
-          Desde el cernido hasta el empaletado, con secador de tres pisos y ventilación central doble.
+          Desde el cernido hasta el empaletado, con secador de tres pisos y dos filas de motores.
         </canvas>
         <aside class="scene-inspector" aria-label="Ficha del elemento seleccionado" hidden>
           <button type="button" class="button secondary inspector-dismiss" aria-label="Quitar selección">×</button>
@@ -173,8 +173,9 @@
         <summary>Metrado por sensor, maestro y puerto</summary>
         <p>Las distancias iniciales son un ejemplo editable. La geometría del dibujo es esquemática. Los metros se calculan con estas entradas y puedes sustituir el recorrido de cada sensor por una medición en bandeja.</p>
         <div class="net-grid compact-inputs" id="b-distances">
-          <label>Entre motores (m)<input id="b-pitch" type="number" min="0.1" max="100" value="2.5" step="any"></label>
-          <label>Salida a maestro (m)<input id="b-cross" type="number" min="0.15" max="150" value="6" step="any"></label>
+          <label>Entre pares (m)<input id="b-pitch" type="number" min="0.1" max="100" value="5" step="any"></label>
+          <label>Fila de servicio a maestro (m)<input id="b-cross" type="number" min="0.15" max="150" value="4.5" step="any"></label>
+          <label>Entre filas (m)<input id="b-depth" type="number" min="0.1" max="100" value="3" step="any"></label>
           <label>Gabinete al centro P1 (m)<input id="b-feed" type="number" min="0.1" max="250" value="9" step="any"></label>
           <label>Subida por piso (m)<input id="b-rise" type="number" min="0.1" max="100" value="3" step="any"></label>
           <label>Enlace de planta (m)<input id="b-uplinkMetres" type="number" min="0.1" max="500" value="15" step="any"></label>
@@ -189,7 +190,7 @@
             <tbody id="b-ports"></tbody>
           </table>
         </div>
-        <p>La entrada vacía usa la estimación en gris. Al escribir, reemplazas la longitud antes de holgura y reserva. I y D indican los apoyos izquierdo y derecho. Los recorridos de la opción de dos maestros por piso se guardan aparte durante esta sesión.</p>
+        <p>Los motores impares están en la fila alejada. Su recorrido suma la distancia entre filas. Los pares están junto al acceso de servicio. Las medidas iniciales son ilustrativas. La entrada vacía usa la estimación en gris. Al escribir, reemplazas la longitud antes de holgura y reserva. I y D indican los apoyos izquierdo y derecho. Los recorridos de la opción de dos maestros por piso se guardan aparte durante esta sesión.</p>
         <div class="metrado-table" tabindex="0" aria-label="Troncales y alimentación de maestros">
           <table><thead><tr><th>Maestro</th><th>Puertos</th><th>Origen Ethernet</th><th>Conexión</th><th>Ethernet (m)</th><th>24 V (m)</th><th>Carga (A)</th></tr></thead><tbody id="b-trunks"></tbody></table>
         </div>
@@ -231,7 +232,7 @@
     </section>
     <section class="panel evidence-panel" aria-label="Alcance del modelo">
       <h2>Distribución estimada de 80 ventiladores</h2>
-      <p>El modelo representa 40 motores con dos turbinas cada uno. Presecado reúne 12 motores y 24 ventiladores. Secado reúne 18 motores y 36 ventiladores, con 6 motores en cada uno de sus tres pisos.</p>
+      <p>El modelo representa 40 motores con dos turbinas cada uno. Presecado reúne 12 motores y 24 ventiladores. Secado reúne 18 motores y 36 ventiladores, con tres pares de motores por piso. En cada par, los dos motores se alinean a lo ancho del secador.</p>
       <p>Quedan 10 motores para humidificado y enfriado. El reparto entre ambas cámaras es provisional. Puedes cambiarlo sin modificar el total.</p>
       <form class="inventory" id="distribution">
         <label>Motores restantes
@@ -356,7 +357,7 @@
     <section class="panel evidence-panel">
       <h2>Configuración de referencia</h2>
       <p>La secuencia combina el diagrama de operaciones y el SIPOC de pasta larga. El acumulador recibe las cañas entre enfriado y peinado. La línea Multi-Tier de GEA sirve como referencia de proceso. Falta identificar la variante comercial instalada.</p>
-      <p>«Ver interior» retira las tapas de distribución y los deflectores laterales para inspeccionar las cañas. El corte térmico conserva esos elementos. El corte propone dos descargas descendentes, una batería de calentamiento de aire por agua caliente sobre las cañas de cada lado y un retorno exterior a cada boca de aspiración. Las placas deflectoras separan los recorridos. El dibujo muestra el sentido previsto del aire. Quedan por medir las holguras, la presión disponible y los caudales.</p>
+      <p>«Ver interior» retira las tapas de distribución y los deflectores laterales para inspeccionar las cañas. El corte térmico conserva esos elementos. En secado, cada par de motores tiene cuatro descargas hacia abajo. El aire atraviesa las baterías de agua caliente y las cañas. Se propone que vuelva a las bocas de aspiración por el centro y por ambos laterales. Las placas deflectoras separan los recorridos. El dibujo muestra el sentido previsto del aire. Quedan por medir las holguras, la presión disponible y los caudales.</p>
       <p>El PLC, el variador, la red y las posiciones de sensores se muestran como referencias. La ubicación exacta de cada equipo y las señales disponibles se verifican en planta.</p>
       <div class="source-links">
         <a href="https://www.gea.com/en/products/pasta-snacks-breakfast-cereals/dry-pasta-processing/dry-pasta-long-cut-multi-tier-production-line/" target="_blank" rel="noopener">Línea para pasta larga Multi-Tier de GEA Pavan</a>

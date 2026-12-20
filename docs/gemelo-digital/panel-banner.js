@@ -5,7 +5,7 @@ globalThis.panelBanner=(()=>{
   const item=k=>document.getElementById("b-"+k),fmt=(num,d=2)=>num.toLocaleString("es-PE",{maximumFractionDigits:d});
   const dollars=value=>value===null?"Por cotizar":value.toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
   const custom={},priceFields={};
-  const distances=["pitch","cross","feed","rise","uplinkMetres","slack","margin"];
+  const distances=["pitch","cross","depth","feed","rise","uplinkMetres","slack","margin"];
   const metrics=Object.fromEntries(distances.map(key=>[key,item(key)]));
   const choices=["profile","pilot","topology","uplink","edge"];
   const rows=new Map();
@@ -87,7 +87,7 @@ globalThis.panelBanner=(()=>{
     if(b.cErrors)errs.push(b.cErrors+" rutas superan 20 m con reserva. Acerca el maestro o distribuye los puntos antes de comprar.");
     if(b.special)errs.push(b.special+" extensiones especiales. Verifica la longitud y el conector, sin superar 20 m con el chicote.");
     if(b.maxEth>100)errs.push("Hay un tramo Ethernet superior a 100 m. Revisa el canal real y considera fibra.");
-    if(b.invalidFeed)errs.push("La distancia hasta el centro de la fila es incompatible con el desplazamiento al primer maestro. Mide cada alimentador.");
+    if(b.invalidFeed)errs.push("La distancia hasta el centro del piso es incompatible con el desplazamiento al primer maestro. Mide cada alimentador.");
     const message=errs.join(" ");
     const invalid=badFields||b.invalidFeed;
     item("length-alert").textContent=message;

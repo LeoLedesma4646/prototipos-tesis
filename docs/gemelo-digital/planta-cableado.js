@@ -16,10 +16,14 @@ globalThis.plantaCableado=(() => {
   const huEnd=4.65+width(humid),enStart=huEnd+.10,enEnd=enStart+width(cool);
   function group(area,key,left,right,base,count,first=1){
     const prefix=key.startsWith("S")?"SE":key;
-    const step=(right-left-.25)/count;
-    return {area,key,left,right,base,trayY:base+.92,cabinetX:(left+right)/2,
-      fans:Array.from({length:count},(_,i)=>({id:prefix+"-"+String(first+i).padStart(2,"0"),
-        x:left+.125+step*(i+.5),y:base+level.axis,z:0}))};
+    const paired=prefix==="SE",stations=paired?count/2:count;
+    const step=(right-left-.25)/stations;
+    return {area,key,left,right,base,paired,stations,trayY:base+.92,cabinetX:(left+right)/2,
+      fans:Array.from({length:count},(_,i)=>{
+        const station=paired?Math.floor(i/2):i;
+        return {id:prefix+"-"+String(first+i).padStart(2,"0"),station,
+          x:left+.125+step*(station+.5),y:base+level.axis,z:paired?(i%2?.64:-.64):0};
+      })};
   }
   const groups=[
     group("pre","PS",-7.55,-1.35,.36,pre),

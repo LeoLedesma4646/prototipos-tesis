@@ -23,7 +23,7 @@ window.recorrido3D=(()=>{
     ["extrusion","Extrusión y trafilado",-7.17,-6.48,"La matriz forma los hilos de pasta larga."],
     ["extendido","Extendido",-6.48,-5.43,"La extendedora cuelga la pasta en cañas y separa las puntillas."],
     ["pre","Presecado",groups[0].left,groups[0].right,"Doce motores con dos turbinas cada uno. El aire caliente retira humedad superficial antes de la cámara principal."],
-    ["sec","Secado",-1.15,4.45,"Tres pisos con una fila central de motores en cada uno. Cada motor acciona una turbina por lado. La pasta cuelga en ambas bandas."],
+    ["sec","Secado",-1.15,4.45,"En cada piso hay tres pares de motores. Cada par ocupa el ancho de la cámara y mueve cuatro turbinas sobre dos bandas de pasta."],
     ["hu","Humidificado",hu.left,hu.right,"La cámara acondiciona la humedad de la pasta después del secado."],
     ["en","Enfriado",en.left,en.right,"La ventilación y el intercambio de calor reducen la temperatura antes del acumulador."],
     ["acumulado","Acumulado",8.35,9.79,"Las cañas esperan temporalmente entre el enfriado y el peinado."],
@@ -260,18 +260,24 @@ window.recorrido3D=(()=>{
     const portX=outlet.x*chamberScale,portZ=window.conjuntoSecador.fanDepth(outlet.depth,area==="pre")*chamberScale;
     const mouth=level.axis+outlet.y*chamberScale;
     const roof=mouth-.023;
-    const width=w-.009,hole=.107,depth=area==="pre"?.151:.215,lo=portZ-depth/2,hi=portZ+depth/2;
-    // Pequeña transición hueca y plénum con hueco coincidente con la boca, sin losa sobre el paso.
+    const width=w-.009,hole=.107,depth=area==="pre"?.151:.215;
+    const center=Math.abs(f.z),ports=g.paired?[center-portZ,center+portZ]:[portZ];
+    // Una abertura por descarga, alineada con la voluta de cada lado del motor.
     const xa=portX-hole/2,xb=portX+hole/2;
     const sheet=(start,end,z1,z2)=>b((start+end)/2,roof,(z1+z2)/2,end-start,.009,z2-z1,steel);
     if(!opts.open){
       sheet(-width/2,xa,.084,1.199);
-    sheet(xb,width/2,.084,1.199);
-    sheet(xa,xb,.084,lo);
-      sheet(xa,xb,hi,1.199);
+      sheet(xb,width/2,.084,1.199);
     }
-    for(const z of [lo,hi])b(portX,mouth-.012,z,hole+.012,.03,.01,rail);
-    for(const sign of [-1,1])b(portX+sign*hole/2,mouth-.012,portZ,.008,.03,depth,rail);
+    let edgeZ=.084;
+    for(const port of ports){
+      const lo=port-depth/2,hi=port+depth/2;
+      if(!opts.open)sheet(xa,xb,edgeZ,lo);
+      for(const z of [lo,hi])b(portX,mouth-.012,z,hole+.012,.03,.01,rail);
+      for(const sign of [-1,1])b(portX+sign*hole/2,mouth-.012,port,.008,.03,depth,rail);
+      edgeZ=hi;
+    }
+    if(!opts.open)sheet(xa,xb,edgeZ,1.199);
     for(const z of [.087,1.197])b(0,(roof+.511)/2,z,width,roof-.51,.012,edge);
     // A cada lado queda libre un canal exterior. La pantalla obliga a pasar bajo las cañas.
     const deflect=()=>{
@@ -307,11 +313,11 @@ window.recorrido3D=(()=>{
     const full=cut||opts.frame==="piso"||opts.frame===id&&!dry;
     const b=(a,h,z,l,t,d,c=steel)=>m.box([a,y+h,z],[l,t,d],c);
     const columns=cut?1:dry?3:area==="pre"?4:Math.max(2,Math.ceil(w/1.5));
-    const step=w/columns,pitch=fans.length>1?fans[1].x-fans[0].x:w;
+    const step=w/columns,pitch=g.stations>1?(w-.25)/g.stations:w;
     m.identify(id,()=>{
       b(x,0,0,w,.069,3.03,steel);
       if(opts.panels)enclosure(m,g);
-      b(x,level.axis-.123,0,w,.033,.211,dark);
+      for(const z of new Set(fans.map(f=>f.z)))b(x,level.axis-.123,z,w,.033,.211,dark);
       for(const side of [-1,1]){
         const z=side*1.505;
         b(x,.035,z,w,.102,.074,rail);
@@ -328,7 +334,7 @@ window.recorrido3D=(()=>{
         m.mark("canas",()=>{
           for(const t of [.128,1.158])b(x,level.rod-.032,t*side,w,.03,.037,rail);
         });
-        for(const f of fans)thermalBay(m,f,g,pitch,side,opts);
+        for(const f of fans)if(!g.paired||f.z*side>0)thermalBay(m,f,g,pitch,side,opts);
       }
       if(!cut&&id==="sec"&&area==="1"&&opts.frame!=="piso"){
         for(const end of [left,right]){
@@ -344,17 +350,17 @@ window.recorrido3D=(()=>{
       for(const f of fans){
         const highlight=f.id===opts.currentId;
         const detail=highlight&&["ventilador","sensores"].includes(opts.layer);
-        m.mark(highlight?"ventilador":"",()=>window.conjuntoSecador.build(m,[f.x,f.y,0],chamberScale,
+        m.mark(highlight?"ventilador":"",()=>window.conjuntoSecador.build(m,[f.x,f.y,f.z],chamberScale,
           {id:f.id,compact:!detail&&!full,selected:highlight&&!detail&&!cut}));
       }
     }
     if(cut)return;
     if(opts.labels&&opts.frame==="sec")m.label([right,y+.24,-1.475],"nivel-"+area,"Piso "+area,1,slate);
     if(opts.labels&&full){
-      if(opts.pasta)m.label([x,y+level.rod,1.04],"pasta","Cañas · izquierda",-1,slate);
-      if(opts.pasta)m.label([x,y+level.rod,-1.04],"pasta","Cañas · derecha",1,slate);
-      const f=fans.find(item=>item.id===opts.currentId)||fans[0];
-      m.label([f.x,f.y+.17,0],f.id,f.id,0,"#705329");
+      if(opts.pasta&&!g.paired)m.label([x,y+level.rod,1.04],"pasta","Cañas · izquierda",-1,slate);
+      if(opts.pasta&&!g.paired)m.label([x,y+level.rod,-1.04],"pasta","Cañas · derecha",1,slate);
+      for(const f of fans)if(g.paired||f.id===opts.currentId)
+        m.label([f.x,f.y+.17,f.z],f.id,f.id,0,f.id===opts.currentId?"#865b19":slate);
     }
     if(opts.travel&&!isWhole&&opts.frame!=="sec") {
       for(const side of [-1,1]){
@@ -365,8 +371,9 @@ window.recorrido3D=(()=>{
   }
   function thermal(m,opts){
     const {fan:f,group:g}=byId.get(opts.currentId);
-    const half=(g.fans[1]?.x-g.fans[0].x||g.right-g.left)/2;
-    const section={...g,left:-half,right:half,base:0,fans:[{...f,x:0,y:level.axis,z:0}]};
+    const half=g.paired?.405:(g.fans[1]?.x-g.fans[0].x||g.right-g.left)/2;
+    const section={...g,left:-half,right:half,base:0,stations:1,
+      fans:g.fans.filter(item=>item.station===f.station).map(item=>({...item,x:0,y:level.axis}))};
     chamber(m,section,opts);
     const hot=!["hu","en"].includes(g.area),humid=g.area==="hu";
     const out=hot?"#ad5527":"#31638a",back="#456d86",xp=outlet.x*chamberScale;
@@ -377,7 +384,9 @@ window.recorrido3D=(()=>{
       m.path(path,c,2.34,dash,6);
       m.path([wing(-1),b,wing(1)],c,2.34);
     };
-    if(opts.labels)m.label([0,.908,0],f.id,"Motor central",0,slate);
+    const offset=Math.abs(f.z);
+    if(opts.labels)for(const motor of section.fans)
+      m.label([0,.908,motor.z],motor.id,g.paired?motor.id:"Motor central",0,slate);
     for(const s of [1,-1]){
       const p=(h,z)=>[xp,h,s*z],hole=window.conjuntoSecador.fanDepth(outlet.depth,g.area==="pre")*chamberScale;
       const key=humid?"hu":"serpentin";
@@ -387,15 +396,21 @@ window.recorrido3D=(()=>{
       }
       if(opts.travel){
         m.mark("impulsion",()=>{
-          arrow([p(level.axis+outlet.y*chamberScale,hole),p(.526,hole)],out);
-          for(const z of [.395,.85]){
-            arrow([p(.532,hole),p(.532,z),p(.422,z)],out);
+          if(!g.paired)arrow([p(level.axis+outlet.y*chamberScale,hole),p(.526,hole)],out);
+          for(const z of g.paired?[offset-hole,offset+hole]:[.395,.85]){
+            if(g.paired)arrow([p(level.axis+outlet.y*chamberScale,z),p(.422,z)],out);
+            else arrow([p(.532,hole),p(.532,z),p(.422,z)],out);
             if(opts.pasta)arrow([p(.392,z),p(.135,z)],out);
           }
         });
         m.mark("retorno",()=>{
-          arrow([p(opts.pasta?.129:.421,.85),p(.059,.85),p(.059,1.279),p(.156,1.359),p(.648,1.359)],back,[5,4]);
-          arrow([p(.663,1.359),p(level.axis,1.359),[0,level.axis,.372*s]],back,[5,4]);
+          const outer=g.paired?offset+hole:.85;
+          arrow([p(opts.pasta?.129:.421,outer),p(.059,outer),p(.059,1.279),p(.156,1.359),p(.648,1.359)],back,[5,4]);
+          arrow([p(.663,1.359),p(level.axis,1.359),[0,level.axis,(offset+.372)*s]],back,[5,4]);
+          if(g.paired){
+            arrow([p(opts.pasta?.129:.421,offset-hole),p(.059,offset-hole),p(.059,.039),p(.645,.039)],back,[5,4]);
+            arrow([p(.66,.039),p(level.axis,.039),[0,level.axis,s*(offset-.372)]],back,[5,4]);
+          }
         });
       }
     }
@@ -452,8 +467,8 @@ window.recorrido3D=(()=>{
   function home(frame,area) {
     if(frame==="general")return {center:[3.735+(shift+inlet)/2,1.54,0],span:[30.4+shift-inlet,9.9+(shift-inlet)*.16],yaw:-.39,pitch:.41};
     if(frame==="air")return {center:[0,.493,0],span:[3.62,1.68],yaw:-1.419,pitch:.126};
-    if(frame==="sec")return {center:[1.65,1.90,0],span:[8.35,4.82],yaw:-.505,pitch:.079};
-    if(frame==="piso")return {center:[1.65,groups[Number(area)].base+.57,0],span:[7.09,3.85],yaw:-.20,pitch:.60};
+    if(frame==="sec")return {center:[1.65,1.90,0],span:[7.89,4.56],yaw:-.59,pitch:.074};
+    if(frame==="piso")return {center:[1.65,groups[Number(area)].base+.57,0],span:[6.93,4.67],yaw:-.155,pitch:1.04};
     const s=step(frame),bounds=scope(frame);
     const [a,b]=bounds?bounds.slice(2):[s.left,s.right];
     const tall=b<=-5.4;

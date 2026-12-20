@@ -7,7 +7,7 @@ globalThis.redBanner=(()=>{
   const sizes=[1,2,3,4,5,10,15];
   const profiles={pilot:"Solo piloto",base:"Un apoyo por motor",plus:"Piloto con dos apoyos",dual:"Dos apoyos por motor"};
   const defaults={profile:"plus",pilot:"SE-21",topology:"star",uplink:"lan",edge:false,
-    pitch:2.5,cross:6,feed:9,rise:3,uplinkMetres:15,margin:10,slack:.50,custom:{},
+    pitch:5,cross:4.5,depth:3,feed:9,rise:3,uplinkMetres:15,margin:10,slack:.50,custom:{},
     prices:{sensor:349,master:707,5:49,10:64,15:79}};
   const n=value=>Math.round(value*10000)/10000;
   const money=value=>Math.round(value*100)/100;
@@ -32,7 +32,7 @@ globalThis.redBanner=(()=>{
       if(pilotOnly&&!group.fans.some(f=>f.id===cfg.pilot))continue;
       const banks=dual?[[0,1,2],[3,4,5]]:[[0,1,2,3,4,5]];
       banks.forEach((bank,b)=>{
-        const center=dual?bank[1]:2.5;
+        const center=(group.fans[bank[0]].station+group.fans[bank.at(-1)].station)/2;
         const id=masterId(floor,b+1);
         const master={id,floor,group,center,bank:b,x:(group.fans[bank[0]].x+group.fans[bank.at(-1)].x)/2,
           y:group.base+.62,z:1.99,ports:[]};
@@ -48,7 +48,7 @@ globalThis.redBanner=(()=>{
             const uid=fan.id+"-"+side;
             const key=(dual?"dos/":"uno/")+uid;
             const measured=Number.isFinite(cfg.custom[key])&&cfg.custom[key]>0;
-            const raw=measured?cfg.custom[key]:n(cfg.cross+cfg.pitch*Math.abs(i-center));
+            const raw=measured?cfg.custom[key]:n(cfg.cross+(fan.z<0?cfg.depth:0)+cfg.pitch*Math.abs(fan.station-center));
             const required=allowance(raw,cfg), spec=cableSpec(required);
             const row={uid,key,floor,fan,motor:fan.id,side,port,master:id,raw,required,measured,...spec};
             ports.push(row);
@@ -59,7 +59,7 @@ globalThis.redBanner=(()=>{
           }
         }
         // La alimentación es radial, incluso cuando se elige una cadena Ethernet.
-        const length=allowance(cfg.feed+cfg.pitch*(center-2.5)+cfg.rise*(floor-1),cfg);
+        const length=allowance(cfg.feed+cfg.pitch*(center-(group.stations-1)/2)+cfg.rise*(floor-1),cfg);
         const previous=masters.find(m=>m.bank===b&&m.floor===floor-1);
         const cascade=cfg.topology==="chain"&&previous;
         const link={from:cascade?previous.id:"SW-OT",to:id,
@@ -75,7 +75,7 @@ globalThis.redBanner=(()=>{
     const eqCost=money(ports.length*cfg.prices.sensor+masters.length*cfg.prices.master);
     const uplink=cfg.uplink==="wifi"?2:allowance(cfg.uplinkMetres,cfg);
     const local=cfg.edge?2:0;
-    const invalidFeed=feeders.some(f=>f.length<=0)||dual&&cfg.feed<=1.5*cfg.pitch;
+    const invalidFeed=feeders.some(f=>f.length<=0)||dual&&cfg.feed<=.5*cfg.pitch;
     const maxEth= Math.max(...ethernet.map(c=>c.length),uplink);
     const amps=total(masters,"amps");
     return {cfg,masters,ports,ethernet,feeders,counts,motors:motors.size,spares:8*masters.length-ports.length,

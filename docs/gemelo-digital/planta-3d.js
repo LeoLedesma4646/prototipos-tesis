@@ -294,7 +294,7 @@ function plant(currentId) {
       if(f.id===currentId)continue;
       for(const [point,offset,color] of [[points.pt100,0,"#527e89"],[points.vibracion,.025,"#729d88"]]){
         const pin=at(f,point);
-        cable([pin,[pin[0],pin[1],trunkZ+offset],[pin[0],g.trayY,trunkZ+offset],[g.cabinetX,g.trayY,trunkZ+offset]],color,1.24);
+        cable([pin,[pin[0],g.trayY,pin[2]],[pin[0],g.trayY,trunkZ+offset],[g.cabinetX,g.trayY,trunkZ+offset]],color,1.24);
       }
     }
   }
@@ -304,9 +304,9 @@ function plant(currentId) {
   const rtdPin=port(rtd.id,Number(rtd.ports[currentId].slice(2)));
   const ioPin=port(io.id,Number(io.ports[currentId].slice(1)));
   const rtdFront=cabZ+.085/scale, ioFront=cabZ+.105/scale;
-  cable([temp,[temp[0],temp[1],trunkZ],[temp[0],cabY,trunkZ],[cabX,cabY,trunkZ],
+  cable([temp,[temp[0],cabY,temp[2]],[temp[0],cabY,trunkZ],[cabX,cabY,trunkZ],
     [cabX,cabY,rtdFront],[rtdPin[0],cabY,rtdFront],[rtdPin[0],rtdPin[1],rtdFront],rtdPin],cyan,2.5);
-  cable([vibration,[vibration[0],vibration[1],trunkZ+.026],[vibration[0],cabY-.025,trunkZ+.026],
+  cable([vibration,[vibration[0],cabY-.025,vibration[2]],[vibration[0],cabY-.025,trunkZ+.026],
     [cabX,cabY-.025,trunkZ+.026],[cabX,cabY-.025,ioFront],[ioPin[0],cabY-.025,ioFront],[ioPin[0],ioPin[1],ioFront],ioPin],green,2.5);
   return model;
 }
@@ -389,7 +389,7 @@ function deviceDetail(id,route) {
     `Siemens SIMATIC IOT2050 · ${gateway.id}`,"Pasarela de datos del gemelo"];
   const item=elements.find(([key])=>key===id);
   if(!item)return ["Selecciona un equipo en el modelo",""];
-  if(id==="ventilador")return ["Conjunto "+route.fan.id,locationFor(route.section.group.area)+" · Un motor y dos turbinas con entrada circular y descarga tangencial hacia abajo. Posición ilustrativa."+(legacy.checked?" "+route.section.switchId+".":""),
+  if(id==="ventilador")return ["Conjunto "+route.fan.id,locationFor(route.section.group.area)+(route.section.group.paired?" · Par "+(route.fan.station+1)+(route.fan.z<0?" · Fila alejada":" · Fila de servicio"):"")+" · Un motor y dos turbinas con entrada circular y descarga tangencial hacia abajo. Posición ilustrativa."+(legacy.checked?" "+route.section.switchId+".":""),
     route.fan.id+" · Motor central","Dos ventiladores centrífugos"];
   if(id==="pt100")return [`Pt100 de ${route.fan.id}`,`Temperatura de carcasa. ${route.rtd.id} · ${route.rtd.ports[route.fan.id]}.`,"Omega SA1-RTD Pt100","Sensor de temperatura"];
   if(id==="vibracion")return [`Acelerómetro de ${route.fan.id}`,`Vibración en el apoyo rígido del conjunto. ${route.vibration.id} · ${route.vibration.ports[route.fan.id]}.`,"ifm VVB001","Sensor de vibración"];
@@ -441,14 +441,14 @@ function select(id) {
     general:["Línea completa","Sigue la pasta desde el cernido hasta la paleta. Pulsa una etiqueta para aislar el área."],
     inicio:["Preparación y formado","Cernido, dosificación y mezclado, amasado, prensado, extrusión y extendido sobre cañas."],
     pre:["Presecado","12 motores con volutas más angostas y bastidor común. La diferencia de ancho con secado es visual, pendiente de medición."],
-    sec:["Secador de tres pisos","18 motores y 36 turbinas. Pulsa la etiqueta de un piso para ver su fila central de motores y la pasta a ambos lados."],
-    piso:["Un piso del secador","6 motores centrales y 12 turbinas. Cada motor mueve una turbina para cada lado de la cámara."],
+    sec:["Secador de tres pisos","18 motores y 36 turbinas. Pulsa la etiqueta de un piso para ver los tres pares de motores a lo largo del secador."],
+    piso:["Un piso del secador","Tres pares a lo largo del piso. En cada par hay dos motores a lo ancho, con dos turbinas por motor."],
     clima:["Dos zonas de proceso","Pulsa una etiqueta para aislar esa zona. La separación física de los recintos está pendiente de verificar."],
     hu:["Humidificado",humid+" motores en el ejemplo. Se acondiciona la humedad de la pasta. El recinto independiente es una hipótesis."],
     en:["Enfriado",cool+" motores en el ejemplo. El intercambiador de agua fría reduce la temperatura antes del acumulador."],
     corte:["Acumulado y corte","Las cañas pasan del acumulador al peinado y al corte. Los arquillos se separan del producto."],
     empaque:["Envasado y despacho","Envasado, presión, detección de metal, peso, enfardelado, verificación del empaque y empaletado."],
-    air:["Corte transversal · "+locationFor(area.value),"Cada turbina descarga hacia abajo. "+(area.value==="hu"?"Acondicionamiento de humedad":area.value==="en"?"Batería fría":"Batería de agua caliente")+" sobre las cañas y retorno lateral. Disposición propuesta."],
+    air:["Corte transversal · "+locationFor(area.value),(route.section.group.paired?"Dos motores y cuatro descargas hacia abajo. ":"Cada turbina descarga hacia abajo. ")+(area.value==="hu"?"Acondicionamiento de humedad":area.value==="en"?"Batería fría":"Batería de agua caliente")+" sobre las cañas. "+(route.section.group.paired?"Retornos propuestos por el centro y los laterales.":"Retorno lateral propuesto.")],
     io:["Gabinete de zona · "+route.section.key,"Diseño de instrumentación ilustrativo para "+locationFor(area.value).toLowerCase()+"."],
     central:["Gabinete central","Red de referencia, con pasarelas y equipos de control sujetos a verificación."],
   };
@@ -503,7 +503,7 @@ function focusSelectedFrame() {
   if(external()){focusCabinet();return;}
   if(!motorLayer()){view.home(layout.home(currentFrame,area.value));return;}
   const {fan}=fansById.get(fanId.value), sensors=plantLayer.value==="sensores";
-  view.home({center:[fan.x,fan.y+(sensors?.101:.039),sensors?.085:0],
+  view.home({center:[fan.x,fan.y+(sensors?.101:.039),fan.z+(sensors?.085:0)],
     span:sensors?[.48,.33]:[1.37,.88],yaw:-1.01,pitch:.36});
 }
 function frame(name) {

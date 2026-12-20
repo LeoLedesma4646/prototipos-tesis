@@ -33,16 +33,16 @@ globalThis.instalacion3D=(()=>{
     }
     if(isolated&&layer==="sensores"&&points.length){
       const middle=points[0].fan;
-      if(plan.cfg.profile==="pilot")return fit([middle.x+.06,middle.y+.10,0],.73,.60,-1.33,.43);
-      return fit([1.72,floor?middle.y+.06:1.95,0],5.93,floor?1.42:3.65,-.21,floor?.79:.26);
+      if(plan.cfg.profile==="pilot")return fit([middle.x+.06,middle.y+.10,middle.z],.73,.60,-1.33,.43);
+      return fit([1.72,floor?middle.y+.06:1.95,0],5.93,floor?2.54:4.18,-.21,floor?.79:.26);
     }
     if(isolated&&["dc","ethernet","postes"].includes(layer))
       return fit([.55,1.82,2.01],6.92,4.24,-.31,.205);
     if(isolated&&layer==="iol"&&modules.length)
-      return fit([1.65,floor?modules[0].y+.12:2.16,.94],6.77,floor?3.40:4.36,-.36,floor?.78:.40);
+      return fit([1.65,floor?modules[0].y+.12:2.16,.61],6.77,floor?3.92:4.95,-.36,floor?.78:.40);
     if(isolated&&layer==="ruta"&&points.length){
       const max=Math.max(...points.map(p=>p.fan.x),...chain.map(m=>m.x));
-      return fit([(max-2.38)/2,1.92,1.17],max+4.03,4.68,-.29,.29);
+      return fit([(max-2.38)/2,1.92,.92],max+4.03,4.98,-.29,.29);
     }
     if(frame==="general"&&!isolated)return globalThis.recorrido3D.home(frame,area);
     return fit([.95,1.82,isolated?1.02:.58],8.39,isolated?4.89:5.98,-.39,.30);

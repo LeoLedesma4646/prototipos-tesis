@@ -431,6 +431,15 @@ body.vistas-3d { --ink:#20272b; --accent:#334951; --muted:#56626a; --border:#e0e
   color:#263e55;background:#fff;border:1px solid #dce2e7;border-radius:7px;font-size:.88rem;
 }
 .rack-stock label{font-weight:600}
+#calculo-reserva{grid-column:1/-1;min-width:0;border-top:1px solid #e3e9ed;line-height:1.5}
+#calculo-reserva summary{padding:.65rem 0;cursor:pointer;font-weight:600;color:#244f7a}
+#calculo-reserva p{margin:0 0 .7rem;max-width:85ch;font-size:inherit;color:#374d5c}
+#calculo-reserva dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.8rem;margin:.9rem 0}
+#calculo-reserva dt{font-size:.8rem;color:#506370}
+#calculo-reserva dd{margin:.2rem 0 0;font-variant-numeric:tabular-nums}
+#calculo-reserva strong{white-space:nowrap}
+#calculo-reserva #stock-example{font-weight:600;color:#244f7a}
+#calculo-reserva a{display:inline-block;margin-bottom:.65rem;color:#244f7a;text-decoration:underline;text-underline-offset:3px}
 #stock-count{width:100%;min-width:0;height:34px;margin:0;padding:0;cursor:pointer;accent-color:#244f7a}
 #stock-value{min-width:10rem;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:590px){

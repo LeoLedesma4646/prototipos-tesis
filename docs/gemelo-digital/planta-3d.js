@@ -178,11 +178,14 @@ const isNet=()=>Object.hasOwn(installation.layers,plantLayer.value);
 const dryerView=()=>["sec","piso"].includes(currentFrame);
 const stockView=()=>["acumulado","corte"].includes(currentFrame);
 const stockCount=el("stock-count");
+if(location.hash==="#calculo-reserva")el("calculo-reserva").open=true;
 function stockSummary(){
   const count=stockCount.valueAsNumber;
   const tonnes=(count*8.3/1000).toLocaleString("es-ES",{maximumFractionDigits:2});
   const value=count?count+" cañas · "+tonnes+" t":"Vacío · 0 cañas";
   el("stock-value").textContent=value;
+  const format=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
+  el("stock-example").textContent="En tu simulación, "+format(count)+" cañas × 8,3 kg = "+format(count*8.3)+" kg de pasta antes del corte.";
   stockCount.setAttribute("aria-valuetext",value);
 }
 const finishing=()=>stockView()||["peinado","sierra"].includes(currentFrame);

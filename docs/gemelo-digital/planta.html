@@ -24,7 +24,7 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:image" content="https://leoledesma4646.github.io/prototipos-tesis/gemelo-digital/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=colas-21">
+  <link rel="stylesheet" href="vistas-3d.css?v=reserva-22">
   <script defer src="escena-3d.js?v=colas-21"></script>
   <script defer src="planta-equipos-3d.js?v=pavan-12"></script>
   <script defer src="planta-cableado.js?v=pavan-12"></script>
@@ -34,7 +34,7 @@
   <script defer src="red-banner.js?v=motores-19"></script>
   <script defer src="instalacion-3d.js?v=escala-20"></script>
   <script defer src="panel-banner.js?v=motores-19"></script>
-  <script defer src="planta-3d.js?v=colas-21"></script>
+  <script defer src="planta-3d.js?v=reserva-22"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -127,6 +127,19 @@
         <label for="stock-count">Reserva simulada</label>
         <input type="range" id="stock-count" min="0" max="2410" step="10" value="1500">
         <output id="stock-value" for="stock-count"></output>
+        <details id="calculo-reserva">
+          <summary>¿De dónde salen las 2 410 cañas?</summary>
+          <p>En el ejemplo de la Universidad de Trieste, la línea produce las 24 horas y el empaque trabaja 16. El acumulador guarda la pasta de las ocho horas restantes antes del corte.</p>
+          <dl>
+            <div><dt>Producción nocturna</dt><dd>2 500 kg/h × 8 h = <strong>20 000 kg</strong></dd></div>
+            <div><dt>Cañas necesarias</dt><dd>20 000 kg ÷ 8,3 kg por caña ≈ <strong>2 410 cañas</strong></dd></div>
+            <div><dt>Paso entre centros · 39,37 cañas/m</dt><dd>1 000 mm ÷ 39,37 ≈ <strong>25,4 mm</strong></dd></div>
+          </dl>
+          <p id="stock-example"></p>
+          <p>El cociente es 2 409,64. La página 131 lo redondea a 2 410 cañas, el límite del simulador. Ese redondeo explica los 3 kg adicionales. La capacidad instalada en planta queda por verificar.</p>
+          <p>El cálculo prevé cuatro niveles de reserva nocturna, uno para paradas o cambios de formato y otro para cargar. La figura 80 muestra seis niveles y la conclusión escrita menciona siete. El modelo sigue el dibujo y simula el reparto de las cañas.</p>
+          <a href="https://moodle2.units.it/pluginfile.php/475855/mod_resource/content/1/Appunti%20di%20impianti%2009.pdf#page=141" target="_blank" rel="noopener">Ver el cálculo original en italiano · § 7.2.7.1, p. 131 (PDF 141)</a>
+        </details>
       </div>
       <div class="stage-foot">
         <p id="stage-caption" role="status"></p>

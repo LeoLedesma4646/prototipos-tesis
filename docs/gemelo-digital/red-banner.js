@@ -99,27 +99,26 @@ globalThis.redBanner=(()=>{
     }
     return links;
   }
-  // Los dos contadores se representan aparte de la cotización de vibración.
+  // La red de condición incluye únicamente motores de ventiladores.
   function extend(base,measures={},scope="general"){
     const {cfg}=base,{groups}=globalThis.plantaCableado;
     const dual=cfg.profile==="dual";
-    const rack=globalThis.recorrido3D.step("acumulado");
+
     const extra=[],points=[],feeds=[],links=[];
     const p=groups[0],hu=groups.find(g=>g.area==="hu"),en=groups.find(g=>g.area==="en");
-    const counters=[{id:"AC-IN",x:rack.left+.13,y:.78,z:1.18},{id:"AC-OUT",x:rack.right-.13,y:1.24,z:1.18}];
+
     function add(id,zone,x,fans,run){
       const master={id,floor:0,zone,x,y:.98,z:1.99,ports:[],bank:0};
       extra.push(master);
-      const channels=fans.flatMap(f=>dual&&!f.id.startsWith("AC-")?[[f,"I"],[f,"D"]]:[[f,"I"]]);
+      const channels=fans.flatMap(f=>dual?[[f,"I"],[f,"D"]]:[[f,"I"]]);
       channels.forEach(([fan,side],i)=>{
-        const count=fan.id.startsWith("AC-"),uid=fan.id+(count?"":"-"+side),key=(dual?"dos/":"uno/")+uid;
-        const area=count?"acumulado":globalThis.plantaCableado.byId.get(fan.id).group.area;
+        const uid=fan.id+"-"+side,key=(dual?"dos/":"uno/")+uid;
+        const area=globalThis.plantaCableado.byId.get(fan.id).group.area;
         const measured=Number.isFinite(measures[key])&&measures[key]>0;
-        const raw=measured?measures[key]:n(count?1.28+Math.abs(x-fan.x):zone==="Presecado"?
+        const raw=measured?measures[key]:n(zone==="Presecado"?
           cfg.cross+(fan.z<0?cfg.depth:0)+Math.abs(x-fan.x):cfg.cross+Math.abs(fan.x-x));
         const required=allowance(raw,cfg);
-        const spec=count?{stock:null,state:required>20?"long":"ok",message:required>20?"Reubicar el maestro":"Cable por definir"}:cableSpec(required);
-        const row={area,uid,key,fan,motor:fan.id,count,side:count?"":side,master:id,port:i+1,measured,raw,required,...spec};
+        const row={area,uid,key,fan,motor:fan.id,side,master:id,port:i+1,measured,raw,required,...cableSpec(required)};
         master.ports.push(row);points.push(row);
       });
       const length=allowance(run,cfg);
@@ -136,8 +135,8 @@ globalThis.redBanner=(()=>{
     if(scope==="general"){
       if(dual){
         add("MA-HU","Humidificado y enfriado",hu.right,[...hu.fans,...en.fans.slice(0,2)],3+Math.abs(hu.right+1.45));
-        add("MA-FIN","Enfriado y conteo",en.right-.38,[...en.fans.slice(2),...counters],3+Math.abs(en.right-.38+1.45));
-      }else add("MA-FIN","Salida",en.right-.38,[...hu.fans,...en.fans,...counters],3+Math.abs(en.right-.38+1.45));
+        add("MA-FIN","Enfriado",en.right-.38,en.fans.slice(2),3+Math.abs(en.right-.38+1.45));
+      }else add("MA-FIN","Salida",en.right-.38,[...hu.fans,...en.fans],3+Math.abs(en.right-.38+1.45));
     }
     return {...base,masters:[...base.masters,...extra],ports:[...base.ports,...points],switchPorts:base.switchPorts+extra.length,
       ethernet:[...base.ethernet,...links],feeders:[...base.feeders,...feeds],extra,points,feeds,links,
@@ -149,7 +148,7 @@ globalThis.redBanner=(()=>{
     if(pilotMode(profile))scope="pilot";
     const base=calculate(options);
     const net=["presec","general"].includes(scope)?extend(base,measures,scope):base;
-    const ports=net.ports.filter(p=>!p.count),count=net.ports.length-ports.length;
+    const ports=net.ports;
     const {prices}=net.cfg,counts={};
     for(const p of ports)if(p.stock)counts[p.stock]=(counts[p.stock]||0)+1;
     const masters=net.masters.length,motors=new Set(ports.map(p=>p.motor)).size;
@@ -165,7 +164,7 @@ globalThis.redBanner=(()=>{
       ["source","Fuente de 24 V",1],["mount","Montaje por punto",ports.length],
       ["edge","Pasarela",+net.cfg.edge],["radio","Puente Wi-Fi",+(net.cfg.uplink==="wifi")],
       ["other","Otros costos del alcance",1]].filter(v=>v[2]>0);
-    return {scope,profile,net,ports,count,masters,motors,spares:masters*8-ports.length-count,items,extras,
+    return {scope,profile,net,ports,masters,motors,spares:masters*8-ports.length,items,extras,
       equip,patch,pending,subtotal,dc,eth,counts,io:total(ports,"required"),long:ports.filter(p=>p.state==="long").length};
   }
   return {floors,locations,defaults,profiles,scopes,pilotMode,sizes,calculate,cableSpec,routeFor,extend,estimate};

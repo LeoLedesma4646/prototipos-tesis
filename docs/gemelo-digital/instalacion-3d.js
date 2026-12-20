@@ -12,7 +12,7 @@ globalThis.instalacion3D=(()=>{
   const plus=(p,d)=>p.map((v,i)=>v+d[i]);
   function subset(plan,frame,area,motor,layer){
     const inView=p=>frame==="general"||frame==="presec"&&(!p.area||p.area==="pre")||frame==="clima"&&["hu","en"].includes(p.area)||
-      ["corte","acumulado"].includes(frame)&&p.count||frame===p.area||
+      frame===p.area||
       !p.area&&(frame==="sec"||frame==="piso"&&p.floor===+area);
     const points=plan.ports.filter(p=>inView(p)&&(layer!=="ruta"||p.motor===motor));
     const modules=plan.masters.filter(m=>points.some(p=>p.master===m.id));
@@ -125,17 +125,11 @@ globalThis.instalacion3D=(()=>{
     for(const row of points){
       const a=modules.find(item=>item.id===row.master);
       const {fan,uid,side,port}=row,sign=side==="I"?1:-1;
-      const origin=row.count?[fan.x,fan.y,fan.z]:plus([fan.x,fan.y,fan.z],globalThis.conjuntoSecador.mount(sign).map(u=>u*globalThis.plantaCableado.level.scale));
+      const origin=plus([fan.x,fan.y,fan.z],globalThis.conjuntoSecador.mount(sign).map(u=>u*globalThis.plantaCableado.level.scale));
       const sid="VT-"+uid,cid="IO-"+uid;
       const selected=motor===fan.id;
       reveal("sensores",sid,()=>{
-        if(row.count){
-          cube(origin,[.105,.161,.152],colors.dark);
-          cube(plus(origin,[0,0,-.08]),[.071,.091,.021],"#c39037");
-          cube(plus(origin,[0,-.099,.036]),[.14,.038,.195],colors.steel);
-          tag(origin,sid,row.uid==="AC-IN"?"Entrada de cañas":"Salida de cañas",.25,colors.iol);
-          return;
-        }
+
         const r=isolated&&layer==="sensores"?1.44:1;
         cube(origin,[.099*r,.045*r,.093*r],"#273d42");
         cube(plus(origin,[0,.027*r,0]),[.098*r,.016*r,.094*r],selected?"#c58c2b":colors.iol);
@@ -154,7 +148,7 @@ globalThis.instalacion3D=(()=>{
       const route=[origin,[x,origin[1],origin[2]],[x,height,origin[2]],
         [breakout,height,origin[2]],[breakout,height,1.72],[pinx,height,1.72],
         [pinx,height,1.91],[pinx,pin[1],1.91],pin];
-      if(row.count)route.splice(1,route.length-2,[fan.x,fan.y,1.72],[fan.x,1.52,1.72],[pinx,1.52,1.72],[pinx,1.52,1.91],[pinx,pin[1],1.91]);
+
       const tint=row.state!=="ok"?"#b34332":selected?"#00665d":["#387f77","#398b82","#549990"][(port-1)%3];
       line(route,cid,"iol",tint,selected?2.9:1.66);
       if(enable("iol")&&layer==="iol"&&labels&&selected)m.mark("iol",()=>m.label(origin,cid,row.motor+" · P"+port,sign*.32,colors.iol));
@@ -253,10 +247,10 @@ globalThis.instalacion3D=(()=>{
   }
   function detail(id,plan){
     const m=plan.masters.find(a=>a.id===id);
-    if(m?.zone)return [m.zone+" · "+m.id,m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?plan.cfg.profile==="dual"?"P1 a P4 para EN-03 y EN-04. P5 y P6 para conteo.":"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 para el conteo de cañas.":""),"DXMR110-8K","Maestro IO-Link"];
+    if(m?.zone)return [m.zone+" · "+m.id,m.ports.length+" de 8 puertos asignados. Alimentación radial de 24 V y Ethernet al switch exterior. "+(m.id==="MA-FIN"?plan.cfg.profile==="dual"?"P1 a P4 para EN-03 y EN-04. P5 a P8 libres.":"P1 y P2 para humidificado, P3 a P6 para enfriado, P7 y P8 libres.":""),"DXMR110-8K","Maestro IO-Link"];
     if(m)return ["Maestro · piso "+m.floor,m.ports.length+" de 8 puertos activos. Entradas clase A, alimentación de 24 V y dos puertos de red. Se monta fuera de la cámara, hasta 70 °C y sin condensación.","Banner DXMR110-8K · "+id,"Maestro IO-Link"];
     const p=plan.ports.find(a=>id==="VT-"+a.uid||id==="IO-"+a.uid);
-    if(p?.count)return [p.uid,"Detector de paso IO-Link propuesto. "+p.master+" / P"+p.port+" · "+p.required.toFixed(2)+" m con reserva. "+p.message+". Validar el intervalo entre cañas y el tiempo de respuesta.",p.uid,p.uid==="AC-IN"?"Entrada al acumulador":"Salida del acumulador"];
+
     if(p)return [p.uid,"Apoyo "+(p.side==="I"?"izquierdo":"derecho")+" → "+p.master+" / P"+p.port+". Recorrido con reserva "+p.required.toFixed(2)+" m. "+p.message+" Verificar exposición térmica y humedad.",id.startsWith("VT-")?"Banner QM30VT3-KQP":"IO-Link · M12 A",p.motor+" · Piso "+p.floor];
     if(id.startsWith("TO-"))return ["Tótem exterior","Soporte de servicio para el maestro. Aprovechar una estructura existente si hay espacio, acceso y condiciones ambientales aptas.",id,"Montaje exterior"];
     if(id.startsWith("P-"))return ["Alimentación de 24 V CC","Ramal auxiliar protegido. Separar de la potencia de los motores. Verificar sección, corriente, caída de tensión y protección.",id,"Distribución de 24 V"];

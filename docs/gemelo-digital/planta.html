@@ -14,10 +14,10 @@
   <script defer src="conjunto-3d.js?v=apoyos-14"></script>
   <script defer src="trieste-3d.js?v=pavan-12"></script>
   <script defer src="recorrido-3d.js?v=hebras-18"></script>
-  <script defer src="red-banner.js?v=pavan-12"></script>
-  <script defer src="instalacion-3d.js?v=vista-16"></script>
-  <script defer src="panel-banner.js?v=vista-16"></script>
-  <script defer src="planta-3d.js?v=hebras-18"></script>
+  <script defer src="red-banner.js?v=motores-19"></script>
+  <script defer src="instalacion-3d.js?v=motores-19"></script>
+  <script defer src="panel-banner.js?v=motores-19"></script>
+  <script defer src="planta-3d.js?v=motores-19"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
@@ -320,11 +320,10 @@
         <button type="button" class="button secondary" data-network="red" data-scope="general">Ver toda la red</button>
       </div>
       <p id="b-ext-totals"></p>
-      <p>Con un punto por motor, tres maestros adicionales cubren los 20 motores de presecado. El maestro exterior MA-FIN reúne dos motores del humidificador (P1 y P2), cuatro del enfriador (P3 a P6) y dos detectores de paso en el acumulador (P7 y P8). Cada maestro adicional tiene su propio enlace Ethernet al switch y un ramal protegido de 24 V CC.</p>
-      <p>Las cañas en espera se estiman sumando las entradas al inventario inicial y restando las salidas. Los detectores propuestos requieren validar el paso de las cañas y el tiempo de respuesta. Las sondas ambientales van al control local de cada cámara.</p>
+      <p>La red cubre únicamente los motores de ventilación. Con un sensor por motor, tres maestros adicionales cubren el presecado. MA-FIN recibe dos sensores del humidificador y cuatro del enfriador, con P7 y P8 disponibles. Cada maestro tiene conexión Ethernet y alimentación de 24 V CC.</p>
       <div class="net-actions">
         <button type="button" class="button secondary" data-network="iol" data-scope="clima">Ramales de ambas cámaras</button>
-        <button type="button" class="button secondary" data-network="sensores" data-scope="acumulado">Detectores del acumulador</button>
+
         <button type="button" class="button secondary" id="b-ext-export">Descargar CSV de la línea</button>
       </div>
       <details class="metrado-detail" id="b-ext">
@@ -333,7 +332,7 @@
         <div class="metrado-table wiring-scroll" tabindex="0" aria-label="Rutas fuera del secador">
           <table class="banner-routes"><thead><tr><th>Punto</th><th>Maestro</th><th>Puerto</th><th>Ruta (m)</th><th>Con reserva</th><th>Extensión</th></tr></thead><tbody id="b-ext-ports"></tbody></table>
         </div>
-        <p>El presecado usa diez estaciones en 12 m y el cruce transversal configurable. En las cámaras finales se añade al cruce la distancia longitudinal al maestro asignado. El detector más lejano recorre casi todo el bastidor. Verificar el límite de 20 m y la ruta real de cada cable. La ampliación, los lazos ambientales y la potencia de los accionamientos quedan fuera del presupuesto del secador.</p>
+        <p>El presecado usa diez estaciones en 12 m y el cruce transversal configurable. En las cámaras finales se añade al cruce la distancia longitudinal al maestro asignado. Verificar el límite de 20 m y la ruta real de cada cable. La ampliación, los lazos ambientales y la potencia de los accionamientos quedan fuera del presupuesto del secador.</p>
       </details>
       <p role="status" id="b-ext-status"></p>
     </section>

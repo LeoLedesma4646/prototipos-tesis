@@ -37,7 +37,7 @@ globalThis.panelBanner=(()=>{
     }
     quotes=list;
     const q=activeQuote=list.find(q=>q.scope===scope&&q.profile===config.profile);
-    const extInvalid=[...additional.values()].some(o=>!o.row.hidden&&!o.input.validity.valid&&!o.input.dataset.uid.startsWith("AC-")&&(scope==="general"||scope==="presec"&&o.input.dataset.uid.startsWith("PS-")));
+    const extInvalid=[...additional.values()].some(o=>!o.row.hidden&&!o.input.validity.valid&&(scope==="general"||scope==="presec"&&o.input.dataset.uid.startsWith("PS-")));
     const bad=invalid||extInvalid;
     const price=v=>v==null?"Pendiente":"USD "+dollars(v);
     const cells=item("cost-table");cells.replaceChildren();
@@ -93,14 +93,14 @@ globalThis.panelBanner=(()=>{
       item("quote-status").textContent="Secador · "+config.pilot+" · "+q.ports.length+(q.ports.length===1?" sensor":" sensores")+" y 1 maestro. "+item("quote-status").textContent;
     }
     item("quote-info").textContent=fmt(q.io,2)+" m de IO-Link con reserva · "+fmt(q.eth,2)+" m de Ethernet · "+fmt(q.dc,2)+" m de 24 V · "+q.net.switchPorts+
-      " puertos de switch."+(q.count?" Dos puertos IO-Link se reservan para el acumulador. Los dos detectores y sus cables se cotizan aparte.":"");
+      " puertos de switch.";
     item("summary").replaceChildren(card("Motores",q.motors),card("Sensores",q.ports.length),card("Maestros",q.masters),
       card("Puertos libres",q.spares),card("Equipos",bad?"Revisar":price(q.equip)),card("Extensiones M12",bad?"Revisar":price(q.patch)));
     exportRows=[["Presupuesto referencial · USD",scopes[scope],profiles[q.profile]],["Piloto",config.pilot,"Topología del secador",config.topology,"Enlace",config.uplink,"Pasarela",config.edge?"Sí":"No"],
-      ["Puntos de vibración",q.ports.length,"Motores",q.motors,"Maestros",q.masters,"Puertos reservados para conteo",q.count],
+      ["Puntos de vibración",q.ports.length,"Motores",q.motors,"Maestros",q.masters,"Puertos IO-Link libres",q.spares],
       ["Partida","Cantidad","Precio unitario USD","Importe USD"],...parts,["Equipos y M12","","",q.subtotal??"Pendiente"],
       ...optional,["Importe con precios disponibles","","",combined??"Pendiente"],["Pendientes",open,"Rutas sin cotizar",q.pending],
-      ["Solo vibración. No incluye sensores de conteo, lazos ambientales ni gastos no ingresados."],[],head,...comparison,[],
+      ["Solo vibración. No incluye lazos ambientales ni gastos no ingresados."],[],head,...comparison,[],
       ["Motor","Apoyo","Maestro","Puerto","Ruta m","Con reserva m","M12 m","Estado"],
       ...q.ports.map(p=>[p.motor,p.side,p.master,p.port,p.raw,p.required,p.stock??"",p.message])];
   }
@@ -110,7 +110,7 @@ globalThis.panelBanner=(()=>{
     const {points,links,feeds}=line;
     const sum=rows=>fmt(rows.reduce((s,r)=>s+r.length,0));
     const long=points.filter(p=>p.state==="long").length;
-    item("ext-totals").textContent=(line.ports.length-2)+" sensores de vibración, 2 de paso y "+line.masters.length+
+    item("ext-totals").textContent=line.ports.length+" sensores de vibración y "+line.masters.length+
       " maestros en la línea con este perfil. Switch central con "+line.switchPorts+" puertos ocupados. "+
       (line.switchPorts>8?"Prever un switch de 16 puertos. ":"")+
       "La ampliación añade "+fmt(points.reduce((s,p)=>s+p.required,0))+" m de ramales IO-Link con reserva, "+sum(links)+" m de Ethernet y "+sum(feeds)+" m de alimentación de 24 V.";
@@ -138,13 +138,13 @@ globalThis.panelBanner=(()=>{
     item("ext-status").textContent=[bad?"Hay medidas inválidas. Se muestra la estimación.":"",
       long?long+" ramales exceden 20 m. Reubica el maestro.":"",
       links.some(x=>x.length>100)?"Revisar troncales Ethernet de más de 100 m.":"",
-      "Confirmar caída de tensión y consumo de los detectores antes de dimensionar la fuente."].filter(Boolean).join(" ");
+      "Confirmar caída de tensión y consumo de los sensores antes de dimensionar la fuente."].filter(Boolean).join(" ");
     item("ext-export").disabled=bad;
   }
   function exportLine(){
     const data=[["Línea · estimación",profiles[line.cfg.profile],"Switch OT",line.switchPorts,"puertos usados"],
       ["Punto","Tipo","Maestro","Puerto","Origen","Ruta m","Con reserva m","Estado"],
-      ...line.ports.map(p=>[p.uid,p.count?"Detector de caña":"QM30VT3-KQP",p.master,p.port,p.measured?"Medición":"Propuesta",p.raw,p.required,p.message]),
+      ...line.ports.map(p=>[p.uid,"QM30VT3-KQP",p.master,p.port,p.measured?"Medición":"Propuesta",p.raw,p.required,p.message]),
       [],["Ramal","Origen","Destino","Longitud con reserva (m)"],
       ...line.ethernet.map(p=>["Ethernet",p.from,p.to,p.length]),
       ...line.feeders.map(p=>["24 V CC",p.from,p.to,p.length]),

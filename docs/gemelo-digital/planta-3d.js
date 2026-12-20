@@ -180,7 +180,7 @@ const stockView=()=>["acumulado","corte"].includes(currentFrame);
 const finishing=()=>stockView()||["peinado","sierra"].includes(currentFrame);
 const hasPanels=()=>finishing()||canWire()&&currentFrame!=="piso";
 let fromQuote=false;
-const hasSec=()=>dryerView()||stockView()||["general","presec","pre","hu","en","clima"].includes(currentFrame);
+const hasSec=()=>dryerView()||["general","presec","pre","hu","en","clima"].includes(currentFrame);
 const netPlan=()=>fromQuote?banner.budget.net:dryerView()?banner.plan:currentFrame==="presec"?banner.combined:banner.line;
 const wiring=()=>hasSec()&&!legacy.checked&&(isNet()||allWiring.checked);
 const thermalLayer=()=>["serpentin","canas","retorno","extraccion","humedad","ambiente"].includes(plantLayer.value);
@@ -197,7 +197,7 @@ function ensureSec(id){
 function showNet(type,id,scroll=true){
   legacy.checked=false;
   if(id&&(!dryerView()||currentFrame==="piso"&&groupOf(id).area!==area.value)||!hasSec())frame("sec");
-  if(stockView()&&type==="ruta")type="red";
+
   ensureSec(id);
   el("cables-toggle").hidden=true;
   plantLayer.value=type;
@@ -248,9 +248,8 @@ function syncNet(){
     ruta:points.map(p=>p.uid+" → "+p.master+" / P"+p.port).join(" · ")+" → Switch OT → "+(plan.cfg.edge?"Pasarela → ":"")+"Nube"};
   const suffix=currentFrame==="presec"?"Secado y presecado":currentFrame==="piso"?"Piso "+area.value:layout.step(currentFrame)?.name||layout.scope(currentFrame)?.[1]||"Línea completa";
   el("scope-label").textContent=suffix+" · "+(installation.layers[type]||"Red IoT");
-  const count=points.filter(p=>p.count).length;
-  const countText=count?" (incluye "+count+" de paso)":"";
-  el("stage-caption").textContent=(points.length===count?count+" detectores de paso":points.length+(points.length===1?" sensor":" sensores")+countText)+" · "+modules.length+(modules.length===1?" maestro. ":" maestros. ")+(type==="maestros"&&!dryerView()?"Los puertos muestran la ocupación total de cada maestro.":labels[type]||labels.red);
+
+  el("stage-caption").textContent=points.length+(points.length===1?" sensor":" sensores")+" · "+modules.length+(modules.length===1?" maestro. ":" maestros. ")+(type==="maestros"&&!dryerView()?"Los puertos muestran la ocupación total de cada maestro.":labels[type]||labels.red);
   el("net-limits").hidden=!points.some(p=>p.state!=="ok");
   for(const v of document.querySelectorAll("#banner-key [data-kind]"))v.hidden=isNet()&&type!=="red"&&type!=="ruta"&&type!==v.dataset.kind&&!(type==="cables"&&v.dataset.kind!=="salida");
 }
@@ -604,7 +603,7 @@ function applyLayer() {
   for(const option of plantLayer.options){
     const k=option.value;
     option.disabled=Object.hasOwn(installation.layers,k)?
-      legacy.checked?!(["sensores","cables"].includes(k)&&canWire()||external()&&k==="cables"):!hasSec()||k==="ruta"&&stockView():
+      legacy.checked?!(["sensores","cables"].includes(k)&&canWire()||external()&&k==="cables"):!hasSec():
       k==="extraccion"?!["general","pre"].includes(currentFrame):
       k==="humedad"?!(["general","hu","clima"].includes(currentFrame)||currentFrame==="air"&&area.value==="hu"):
       k==="ambiente"?!["general","hu","en","clima"].includes(currentFrame):

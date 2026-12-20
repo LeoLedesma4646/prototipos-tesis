@@ -152,7 +152,11 @@ window.escena3D = (() => {
     let view={...initial}, geometry=scene(), pointer, width, height, hits=[], projected=[];
     let panMode=false, highlight="", isolate=false, selection=new Set();
     const contact=new Map();
-    let touchTap, pair, pairFrame=0;
+    let touchTap, pair, pairFrame=0, resumed;
+    const rotateBy=(dx,dy)=>{
+      const gain=Math.min(.011,Math.PI/Math.max(310,Math.min(width,height)*1.18));
+      set({yaw:view.yaw+dx*gain,pitch:view.pitch+dy*gain});
+    };
     let request=0, prepared, projectForPick;
     let wireHits=[];
     canvas.addEventListener("viewer-mode",()=>{contact.clear();touchTap=null;pair=null;schedule();});
@@ -301,12 +305,12 @@ window.escena3D = (() => {
       pair=next;
       const gap=Math.hypot(previous.dx,previous.dy), nextGap=Math.hypot(next.dx,next.dy);
       const spread=gap>=12&&nextGap>=12;
-      const twist=spread ? Math.atan2(previous.dx*next.dy-previous.dy*next.dx,previous.dx*next.dx+previous.dy*next.dy) : 0;
+    const dx=next.center[0]-previous.center[0],dy=next.center[1]-previous.center[1];
       const rect=canvas.getBoundingClientRect();
       const anchor=[previous.center[0]-rect.left-width/2,previous.center[1]-rect.top-height/2];
       if(spread&&gap!==nextGap)zoom(nextGap/gap,anchor);
-      set({yaw:view.yaw+(next.center[0]-previous.center[0])*.008+twist,
-        pitch:view.pitch+(next.center[1]-previous.center[1])*.008});
+      if(panMode)rotateBy(dx,dy);
+      else pan(dx,dy);
     }
     function modified(event) {return event.shiftKey||event.ctrlKey||event.metaKey;}
     function pick(x,y) {
@@ -353,6 +357,7 @@ window.escena3D = (() => {
       if(contact.size>=2)return;
       event.preventDefault();
       const position=[event.clientX,event.clientY];
+      resumed=null;
       touchTap=contact.size?null:{id:event.pointerId,position};
       contact.set(event.pointerId,position);
       if(contact.size===2)pair=measurePair([...contact.values()]);
@@ -366,10 +371,12 @@ window.escena3D = (() => {
         if(!pairFrame)pairFrame=window.requestAnimationFrame(updatePair);
         return;
       }
-      if(touchTap&&Math.hypot(after[0]-touchTap.position[0],after[1]-touchTap.position[1])<5)return;
-      const [x,y]=touchTap?.position||before;
-      touchTap=null;
-      pan(after[0]-x,after[1]-y);
+      const origin=touchTap?.position||resumed;
+      if(origin&&Math.hypot(after[0]-origin[0],after[1]-origin[1])<5)return;
+      const [x,y]=origin||before;
+      touchTap=null;resumed=null;
+      if(panMode)pan(after[0]-x,after[1]-y);
+      else rotateBy(after[0]-x,after[1]-y);
     }
     function touchEnd(event) {
       if(!contact.has(event.pointerId))return;
@@ -379,6 +386,7 @@ window.escena3D = (() => {
       }
       contact.delete(event.pointerId);
       pair=null;
+      resumed=contact.size===1?[...contact.values()][0]:null;
       if(event.type==="pointerup"&&touchTap?.id===event.pointerId)pickAt(event);
       touchTap=null;
     }
@@ -446,10 +454,28 @@ window.escena3D = (() => {
   }
 
   function bindPan(button,view) {
-    button.addEventListener("click",()=>{
-      const enabled=button.getAttribute("aria-pressed")!=="true";
+    const guide=button.closest(".viewer-panel").querySelector(".touch-guide");
+    const caption=guide?.textContent;
+    const touch=matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0;
+    const pref="pavan.giro.dedos";
+    function apply(enabled){
       button.setAttribute("aria-pressed",String(enabled));
       view.setPanMode(enabled);
+      if(guide)guide.textContent=enabled?caption.replace("Un dedo gira · Dos desplazan","Un dedo desplaza · Dos giran"):caption;
+      button.textContent=touch?(enabled?"Giro · 2 dedos":"Giro · 1 dedo"):(enabled?"Girar":"Panear");
+      button.title=touch?(enabled?"Cambiar a giro con un dedo":"Cambiar a giro con dos dedos"):button.textContent;
+    }
+    function restore(){
+      let enabled=false;
+      try{enabled=touch&&localStorage.getItem(pref)==="2";}catch{}
+      apply(enabled);
+    }
+    restore();
+    if(touch)window.addEventListener("pageshow",restore);
+    button.addEventListener("click",()=>{
+      const enabled=button.getAttribute("aria-pressed")!=="true";
+      apply(enabled);
+      if(touch)try{localStorage.setItem(pref,enabled?"2":"1");}catch{}
     });
   }
 

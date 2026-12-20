@@ -7,17 +7,17 @@
   <title>Ventilador 3D · Gemelo digital</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="vistas-3d.css?v=pavan-11">
-  <script defer src="escena-3d.js?v=pavan-11"></script>
-  <script defer src="conjunto-3d.js?v=pavan-7"></script>
-  <script defer src="ventilador-3d.js?v=pavan-7"></script>
+  <link rel="stylesheet" href="vistas-3d.css?v=pavan-12">
+  <script defer src="escena-3d.js?v=pavan-13"></script>
+  <script defer src="conjunto-3d.js?v=apoyos-14"></script>
+  <script defer src="ventilador-3d.js?v=apoyos-14"></script>
 </head>
 <body class="vistas-3d">
   <header class="bar">
     <div class="shell bar-inner">
       <a href="./" class="brand"><span class="brand-symbol" aria-hidden="true">M</span>Gemelo digital</a>
       <nav class="view-nav" aria-label="Vistas del gemelo digital">
-        <a href="demostracion" id="blade-demo-link">Demostración</a>
+        <a href="./" id="blade-demo-link">Demostración</a>
         <a href="ventilador.html" aria-current="page">Ventilador 3D</a>
         <a id="line-link" href="planta.html">Línea 3D</a>
       </nav>
@@ -30,11 +30,11 @@
         <h1 id="fan-title">Motor con dos ventiladores</h1>
         <p class="muted" id="fan-summary">Un motor central mueve dos rodetes cilíndricos, uno a cada lado del eje.</p>
       </div>
-      <nav data-twin class="twin-nav" aria-label="Elegir tipo de ventilador">
+      <nav class="twin-nav" aria-label="Elegir tipo de ventilador">
         <a id="variant-pre" href="ventilador.html?equipo=PS-01">Presecado</a>
         <a id="variant-sec" href="ventilador.html">Secado</a>
       </nav>
-      <a class="button secondary" id="swap-model" href="ventilador.html?ensayo=axial">Ver ensayo axial anterior</a>
+
     </section>
     <div class="fan-layout">
       <section class="panel viewer-panel" aria-labelledby="fan-heading">
@@ -42,7 +42,7 @@
           <div>
             <h2 id="fan-heading">Conjunto del secador</h2>
             <p class="muted mouse-guide">Arrastra para girar. Panea con Mayús, Ctrl o el botón central al arrastrar. Usa la rueda para acercar o alejar.</p>
-            <p class="muted touch-guide">Desplaza con un dedo. Gira con dos dedos. Separa o junta los dedos para acercar o alejar.</p>
+            <p class="muted touch-guide">Un dedo gira · Dos desplazan · Pellizca para acercar o alejar. En pantalla completa horizontal toca una pieza para ver su ficha o el fondo para salir.</p>
           </div>
           <div class="view-tools" aria-label="Controles de la vista">
             <button class="button secondary" type="button" id="front">Frontal</button>
@@ -70,9 +70,10 @@
             </select>
           </label>
           <label class="wiring-toggle" id="fan-isolate-control" hidden><input type="checkbox" id="fan-isolate">Ocultar el resto</label>
-          <label class="wiring-toggle" data-twin><input type="checkbox" id="show-flow" checked>Flujo de aire</label>
-          <label class="wiring-toggle" data-twin><input type="checkbox" id="explode">Separar piezas</label>
-          <label class="wiring-toggle" data-twin><input type="checkbox" id="cutaway">Ver álabes</label>
+          <label class="wiring-toggle"><input type="checkbox" id="show-flow" checked>Flujo de aire</label>
+          <label class="wiring-toggle"><input type="checkbox" id="explode">Separar piezas</label>
+          <label class="wiring-toggle"><input type="checkbox" id="cutaway">Ver álabes</label>
+          <label class="wiring-toggle" id="supports-option"><input type="checkbox" id="show-supports">Ver apoyos I y D</label>
           <div class="selection-tools" data-selection-settings hidden>
             <label class="wiring-toggle"><input type="checkbox" data-add-selection>Seleccionar varios</label>
             <span data-selection-count role="status">0 seleccionados</span>
@@ -92,44 +93,30 @@
             </div>
           </aside>
         </div>
-        <div class="view-legend" data-twin id="flow-key">
-          <span><i class="swatch air"></i>Entrada axial</span>
+        <div class="view-legend" id="flow-key">
+          <span><i class="swatch air"></i>Entrada por la boca circular</span>
           <span><i class="swatch hot-air"></i>Descarga hacia abajo</span>
           <span>Proporciones aproximadas según fotografía</span>
         </div>
-        <div class="view-legend" data-axial hidden>
-          <span><i class="swatch blades"></i>Hélice</span>
-          <span><i class="swatch housing"></i>Carcasa</span>
-          <span><i class="swatch motor"></i>Motor externo</span>
-        </div>
+
       </section>
-      <section class="panel trial-panel twin-side" data-twin>
+      <section class="panel trial-panel twin-side">
         <h2>Explorar el conjunto</h2>
         <p class="muted">Elige una pieza para verla sola. Pulsa de nuevo para volver al conjunto.</p>
         <div id="parts-list"></div>
         <p id="part-note" class="trial-note" role="status">Cada turbina aspira por la boca circular y descarga hacia abajo por la salida tangencial. La orientación hacia la batería es una hipótesis de montaje.</p>
+        <details id="supports-guide">
+          <summary>¿Por qué medir en dos puntos?</summary>
+          <p>Se proponen dos QM30VT3-KQP sobre los escudos fijos del motor, uno por extremo, cerca del alojamiento de cada rodamiento. I y D se refieren al equipo, aunque gires la vista.</p>
+          <p>La vibración global puede parecerse. Compara la aceleración de alta frecuencia y la envolvente de cada punto con su propia referencia a igual carga y velocidad. Verifica el despiece y el acceso antes del montaje. Dos rodetes por sí solos no determinan el número de rodamientos.</p>
+          <p><a href="https://info.bannerengineering.com/cs/groups/public/documents/literature/252274.pdf#page=31">Banner, p. 31</a> · <a href="https://www.mdpi.com/1996-1073/18/13/3484#fig_body_display_energies-18-03484-f011">Estudio de ubicación, fig. 11</a></p>
+        </details>
         <a id="section-link" class="button secondary" href="planta.html?vista=air">Ver corte térmico</a>
         <a id="dryer-link" class="button secondary" href="planta.html?vista=sec">Ubicar en el secador</a>
       </section>
-      <section class="panel trial-panel" data-axial hidden aria-labelledby="trial-heading">
-        <h2 id="trial-heading">Ángulo de las aspas</h2>
-        <p class="muted">Cambia el paso y compara el punto de trabajo con la misma resistencia al aire.</p>
-        <fieldset class="segmented">
-          <legend class="sr-only">Ángulo de las aspas</legend>
-          <label><input type="radio" name="pitch" value="14"><span>14°</span></label>
-          <label><input type="radio" name="pitch" value="20" checked><span>20° nominal</span></label>
-          <label><input type="radio" name="pitch" value="26"><span>26°</span></label>
-        </fieldset>
-        <dl class="results" aria-live="polite">
-          <div><dt>Caudal</dt><dd><strong id="airflow">–</strong> m³/h</dd></div>
-          <div><dt>Presión estática</dt><dd><strong id="pressure">–</strong> Pa</dd></div>
-          <div><dt>Potencia absorbida</dt><dd><strong id="power">–</strong> W</dd></div>
-        </dl>
-        <p id="pitch-note" class="trial-note"></p>
-        <p class="muted"><a id="pitch-run-link" href="demostracion">Ver este ángulo en la demostración de vibración</a></p>
-      </section>
+
     </div>
-    <section class="panel evidence-panel motor-data" data-twin>
+    <section class="panel evidence-panel motor-data">
       <div>
         <h2>Identificación del motor</h2>
         <p>La foto permite reconocer las aletas, la caja de bornes y los dos rodetes. La placa no se lee. Para identificar el modelo faltan el fabricante y la referencia de placa o el código de repuesto de GEA.</p>
@@ -149,7 +136,10 @@
         <output id="volume" for="bore-mm stack-mm" class="trial-note">Faltan D y L del fabricante.</output>
       </div>
     </section>
-    <section class="panel evidence-panel" data-twin>
+    <section class="panel evidence-panel">
+      <h2>Rodetes centrífugos</h2>
+      <p>Las fotos muestran dos rodetes de tambor. La documentación disponible no confirma álabes orientables. Algunas construcciones fijan los álabes a los aros. Otras regulan el caudal mediante guías de entrada independientes del rodete. Se necesita la ficha del conjunto instalado para identificar su mecanismo.</p>
+      <div class="source-links"><a href="https://www.tcf.com/wp-content/uploads/2018/06/DBS-DBT-Forward-Curved-Inline-Duct-Blowers-Catalog-4220.pdf#page=4" target="_blank" rel="noopener">Ejemplo de rodete fijo · TCF</a><a href="https://www.tcf.com/wp-content/uploads/2018/06/FanPedia-The-Fan-Blower-Encyclopedia-by-Twin-City-Fan.pdf#page=188" target="_blank" rel="noopener">Guías de entrada · FanPedia</a></div>
       <h2>Referencia visual de otra secadora Pavan</h2>
       <p>José Jorge Silva Santos Júnior (UFBA, 2014) fotografió ventiladores centrífugos de una Pavan ML de 2 000 kg/h. MV1 y MV2 identifican tipos del estudio. No se ha confirmado que sean los equipos instalados aquí.</p>
       <div class="source-links">
@@ -159,15 +149,7 @@
         <a href="https://repositorio.ufba.br/bitstream/ri/18561/4/DEFESA%20FINAL%20PARA%20ENCADERNACAO%2020.07.2014.pdf#page=152" target="_blank" rel="noopener">Motores y conteo · tablas 41 y 42</a>
       </div>
     </section>
-    <section class="panel evidence-panel" data-axial hidden>
-      <h2>Ensayo independiente del conjunto de secado</h2>
-      <p>Los puntos se interpolan de las curvas de Sodeca para hélices de 630 mm, seis aspas y cuatro polos. El punto de trabajo cruza la curva del ventilador y una resistencia ilustrativa de 100 Pa a 12 000 m³/h. El ángulo de 20° corresponde a la configuración nominal del homólogo.</p>
-      <p>Tutar y Cam (2025) evaluaron cómo el ángulo modifica el rendimiento de un ventilador axial. Las cifras de esta vista proceden del catálogo y de la resistencia virtual. Para estimar degradación y vida restante en la Pavan se requieren mediciones del piloto.</p>
-      <div class="source-links">
-        <a href="https://www.sodeca.com/files/catalogs/es/CT07_Helicoidales_Tejado_2019_ES.pdf#page=82" target="_blank" rel="noopener">Curvas del catálogo Sodeca, p. 82</a>
-        <a href="https://doi.org/10.3390/ijtpp10010001" target="_blank" rel="noopener">Estudio de Tutar y Cam (2025)</a>
-      </div>
-    </section>
+
   </main>
 </body>
 </html>

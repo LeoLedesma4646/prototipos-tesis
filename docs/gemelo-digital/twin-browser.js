@@ -12,7 +12,7 @@ window.twinBrowser = (() => {
   }
 
   function connect() {
-    const runtime = new Worker(new URL("./twin-worker.mjs", location.href), {type:"module"});
+    const runtime = new Worker(new URL("./twin-worker.mjs?v=casos-2", location.href), {type:"module"});
     runtime.onmessage = ({data}) => {
       const entry = pending.get(data.id);
       if (!entry) return;
@@ -30,11 +30,7 @@ window.twinBrowser = (() => {
   }
 
   function request(path, data) {
-    const demo = /^\/api\/presentation(?:\?angulo=(14|20|26))?$/.exec(path);
-    if (demo) {
-      const suffix = demo[1] && demo[1] !== "20" ? "-" + demo[1] : "";
-      return json("presentacion" + suffix + ".json?v=angulo");
-    }
+    if(path==="/api/presentation")return json("presentacion.json?v=casos-2");
     worker ??= connect();
     return new Promise((resolve,reject) => {
       const id = ++sequence;
@@ -47,14 +43,13 @@ window.twinBrowser = (() => {
     let output;
     if (link.dataset.demoCsv) {
       const kind = link.dataset.demoCsv;
-      const angle = link.dataset.demoAngle || "20";
-      const suffix = angle === "20" ? "" : "-" + angle;
-      if (!entries.has(angle))entries.set(angle, json("descargas" + suffix + ".json?v=angulo"));
+      if(!entries.has("demo"))entries.set("demo",json("descargas.json?v=casos-2"));
       try {
-        const files = await entries.get(angle);
-        output = {type:"text/csv;charset=utf-8",name:`gemelo-demo-${angle}-${kind}.csv`,content:files[kind][Number(link.dataset.demoHour || 0)]};
+        const files = await entries.get("demo");
+        const scenario=link.dataset.scenario;
+        output = {type:"text/csv;charset=utf-8",name:`gemelo-demo-${scenario}-${kind}.csv`,content:files[scenario][kind][Number(link.dataset.demoHour || 0)]};
       } catch (error) {
-        entries.delete(angle);
+        entries.delete("demo");
         throw error;
       }
     } else {

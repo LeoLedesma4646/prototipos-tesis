@@ -4,7 +4,7 @@ let engine;
 
 async function start() {
   const runtimeRequest = loadPyodide();
-  const archiveRequest = fetch(new URL("motor-runtime.zip", import.meta.url));
+  const archiveRequest = fetch(new URL("motor-runtime.zip?v=casos-2", import.meta.url));
   const [runtime,archive] = await Promise.all([runtimeRequest,archiveRequest]);
   if (!archive.ok) throw new Error("No se pudo cargar el modelo del motor.");
   runtime.unpackArchive(await archive.arrayBuffer(),"zip");

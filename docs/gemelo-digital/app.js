@@ -2,9 +2,10 @@
 
 const $ = (id) => document.getElementById(id);
 const isDemo = new URLSearchParams(location.search).get("vista") !== "monitoreo";
-const channelNames = {temp: "Temperatura de carcasa", vibration: "Vibración", current: "Corriente", rpm: "Velocidad"};
-const shortNames = {temp: "Temperatura", vibration: "Vibración", current: "Corriente", rpm: "RPM"};
+const channelNames = {imbalance:"Desbalance de corriente", temp: "Temperatura de carcasa", vibration: "Vibración", current: "Corriente", rpm: "Velocidad"};
+const shortNames = {imbalance:"Desbalance de corriente",temp: "Temperatura", vibration: "Vibración", current: "Corriente", rpm: "RPM"};
 const signalFields = {
+  imbalance: ["imbalance_pct","%",2,"imbalance_pct","%",2],
   temp: ["temp_c", "°C", 1, "temp_c", "°C", 1],
   vibration: ["accel_rms_m_s2", "m/s² RMS", 3, "vibration_mm_s", "mm/s RMS", 2],
   current: ["current_ma", "mA", 1, "current_a", "A RMS", 2],
@@ -27,6 +28,13 @@ let serial;
 let connecting = false;
 let refreshVersion = 0;
 let reviewing;
+let recordingBusy = false;
+let sensorReport;
+let sensorVersion = 0;
+let sensorAnalysisVersion = 0;
+const selectedSessions = new Set();
+let pendingRemoval = null;
+let removalBusy = false;
 
 function write(id, value) {
   const node = $(id);
@@ -58,25 +66,38 @@ function when(ts) {
   return localTime.format(ts * 1000);
 }
 
+function dateInput(ts) {
+  if (!Number.isFinite(ts)) return "";
+  const date = new Date(ts * 1000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}
+
+function inputTime(id) {
+  return new Date($(id).value).getTime() / 1000;
+}
+
 function field(signal, plant) {
   const i = plant ? 3 : 0;
   return signalFields[signal].slice(i, i + 3);
 }
 
 function render(changed) {
-  const {run, latest, runs} = state;
+  const {run, runs, readings} = state;
+  const imported = state.latest?.acquisition === "csv";
+  const latest = imported ? readings.at(-1) : state.latest;
   const plant = run.mode === "plant";
   const bench = run.mode === "bench";
   const stale = latest && Object.values(latest.quality).every((quality) => quality === "stale");
   const mode = plant ? "Piloto en planta" : bench && run.config ? "Banco ESP32" : "Sesión anterior";
   write("mode", mode);
-  write("source", plant ? "Motor del ventilador del secadero" :
+  write("source", plant ? (window.twinBrowser?"Sesión en el navegador · Importa un CSV y exporta antes de cerrar.":"Motor del ventilador del secadero") :
     bench ? "Ventilador de banco · adquisición local por USB" : "Historial de la versión anterior");
   $("session").disabled = connecting;
   $("new-session").disabled = connecting;
+  $("manage-sessions").disabled = connecting;
   const visibleRuns = runs.filter((row) => row.mode !== "demo" || row.id === run.id);
   if ($("session").dataset.ids !== visibleRuns.map((row) => row.id).join(",")) {
-    $("session").replaceChildren(...visibleRuns.map((row) => new Option(row.name + " · " + row.id, row.id)));
+    $("session").replaceChildren(...visibleRuns.map((row) => new Option(sessionLabel(row), row.id)));
     $("session").dataset.ids = visibleRuns.map((row) => row.id).join(",");
   }
   $("session").value = run.id;
@@ -85,19 +106,44 @@ function render(changed) {
   const linked = serial?.runId === run.id;
   write("connect", connecting ? "Conectando…" : linked ? "Desconectar" : "Conectar ESP32");
   const online = latest && !stale && (plant || linked);
-  const imported = plant && latest?.acquisition === "csv";
   $("link-state").dataset.tone = online && !imported ? "good" : "neutral";
   write("link-state", imported ? "Datos importados" : online ? "Recibiendo datos" :
     plant ? (stale ? "Sin datos en vivo" : "Esperando datos") :
     linked ? "USB abierto" : "USB desconectado");
-  write("last-reading", latest ? "Última lectura · " + when(latest.ts) : "Esperando lecturas");
+  const readingLabel = imported ? "Última lectura del CSV" : latest?.preview ? "Vista previa" : "Última lectura";
+  write("last-reading", latest ? readingLabel + " · " + when(latest.ts) : "Esperando lecturas");
 
+  renderRecording();
+  $("jump-import").hidden=!run.config;
   renderIndicators(latest, plant, stale);
-  renderSignals(plant, bench, changed);
+  renderSignals(plant, bench, changed, latest);
   renderTraining(plant, changed);
-  $("plant-input").hidden = !plant;
-  if (plant && changed) renderPlantInput();
+  $("plant-input").hidden = !run.config;
+  if (changed) renderDataInput(plant);
+  $("sensor-evidence").hidden = !run.config;
+  if (changed) {
+    sensorReport = null;
+    sensorVersion++;
+    resetSensorAnalysis();
+    $("sensor-mode").replaceChildren();
+    if (run.config && $("sensor-evidence").open) refreshSensors();
+  }
   if ($("history").open) renderHistory();
+  if ($("manage-dialog").open) renderSessionManager();
+}
+
+function renderRecording() {
+  const {recording, recorded_to: saved, latest, run} = state;
+  $("recording-setup").hidden = !recording || Boolean(window.twinBrowser && run.mode==="plant");
+  if (!recording) return;
+  const paused = recording.phase === "paused";
+  $("record-start").hidden = !paused;
+  $("record-pause").hidden = paused;
+  $("record-start").disabled = recordingBusy || (run.mode === "bench" && serial?.runId !== run.id);
+  $("record-pause").disabled = recordingBusy;
+  const status = paused ? "Registro en pausa. Las lecturas en vista previa son temporales." :
+    (recording.phase === "baseline" ? "Registrando tramo estable desde " : "Guardando seguimiento desde ") + when(recording.changed) + ".";
+  write("recording-note", status + (saved == null ? "" : " Última guardada: " + when(saved) + "."));
 }
 
 function renderIndicators(latest, plant, stale) {
@@ -124,6 +170,9 @@ function renderIndicators(latest, plant, stale) {
     healthState = latest.score >= 1 ? "Umbral alcanzado" : health >= 50 ? "Dentro de referencia" : "Desviación alta";
     healthDetail = (plant ? latest.regime + " · " : "") + shortNames[latest.driver] + " con mayor desviación";
     if (latest.partial) healthDetail += " · evaluación parcial";
+  } else if (latest?.preview) {
+    healthState = "Vista previa de sensores";
+    healthDetail = "Autoriza el registro cuando el motor esté estable.";
   } else if (model?.references && latest) {
     healthState = "Señales insuficientes";
     healthDetail = "Comprueba la calidad de las lecturas.";
@@ -165,8 +214,12 @@ function renderIndicators(latest, plant, stale) {
   write("eta-detail", etaDetail);
 }
 
-function renderSignals(plant, bench, changed) {
-  const signals = state.run.config?.signals || ["temp", "vibration"];
+function renderSignals(plant, bench, changed, latest = state.latest) {
+  const enabled=state.run.config?.signals||["vibration"];
+  const signals=["vibration","current","rpm"].filter(s=>enabled.includes(s));
+  if(plant&&enabled.includes("current"))signals.push("imbalance");
+  $("phase-panel").hidden=!signals.includes("imbalance");
+  $("signals").style.setProperty("--count",Math.max(1,signals.length));
   if (changed) {
     cards.clear();
     $("signals").replaceChildren();
@@ -180,22 +233,29 @@ function renderSignals(plant, bench, changed) {
       $("signals").append(fragment);
     }
   }
-  const latest = state.latest;
   for (const [signal, card] of cards) {
     const [key, unit, digits] = field(signal, plant || !bench);
-    const quality = latest?.quality[signal] || "missing";
+    const stale=latest&&Object.values(latest.quality||{}).every(q=>q==="stale");
+    const quality=signal==="imbalance"?(stale?"stale":Number.isFinite(latest?.imbalance_pct)?"valid":"missing"):latest?.quality?.[signal]||"missing";
     const expected = latest?.references?.[key] ??
       latest?.[{temp: "expected_temp_c", vibration: bench ? "expected_accel_rms_m_s2" : "expected_vibration_mm_s"}[signal]];
     card.querySelector(".reading strong").textContent = num(quality === "stale" ? null : latest?.[key], digits);
     card.querySelector(".reading span").textContent = unit;
     card.querySelector(".reference").textContent = Number.isFinite(expected) && quality === "valid" ?
       "Referencia " + num(expected, digits) + " " + unit : "Sin referencia activa";
-    const range = signal === "current" && bench && quality === "valid" ?
+    const range = signal === "current" && bench && quality === "valid" && Number.isFinite(latest.current_min_ma) ?
       "Mín. " + num(latest.current_min_ma, 1) + " · máx. " + num(latest.current_max_ma, 1) + " mA" : "";
     const status = card.querySelector(".signal-quality");
     status.textContent = qualityNames[quality] || range;
     status.dataset.tone = quality === "valid" ? "neutral" : "warn";
+    if(signal==="current"&&plant)card.querySelector("h3").textContent=phaseKeys.every(k=>Number.isFinite(latest?.[k]))?"Corriente media":"Corriente";
+    if(signal==="imbalance"){
+      card.querySelector(".reference").textContent=quality==="valid"?"Máxima desviación":latest?.current_a===0?"Media nula":"Se requieren tres fases";
+      status.textContent=stale?"Lectura antigua":"";
+    }
+    if(!latest)status.textContent="";
   }
+  renderPhases(latest);
   drawSignals();
 }
 
@@ -222,13 +282,13 @@ function drawSignals() {
     ctx.stroke();
 
     const samples = state.readings.slice(-100);
-    const measured = samples.map((row) => row.quality[signal] === "valid" ? row[key] : null);
+    const measured = samples.map(row=>signal==="imbalance"?row[key]:row.quality?.[signal]==="valid"?row[key]:null);
     const reference = samples.map((row) => row.references?.[key]);
     const values = measured.concat(reference).filter(Number.isFinite);
     if (values.length < 2 || samples.length < 2) continue;
     const low = Math.min(...values);
     const amplitude = Math.max(...values) - low;
-    const span = samples.at(-1).ts - samples[0].ts;
+    const span = samples.at(-1).ts - samples[0].ts || 1;
     function plot(series, color, dashed) {
       ctx.beginPath();
       ctx.strokeStyle = color;
@@ -245,13 +305,79 @@ function drawSignals() {
       });
       ctx.stroke();
     }
-    plot(reference, "#789597", true);
-    plot(measured, "#087680", false);
+    plot(reference, "#a1a9b6", true);
+    plot(measured, signal==="imbalance"?"#975a28":"#286294", false);
   }
+  if(!$("phase-panel").hidden)drawPhases();
 }
 
+const phaseKeys=["current_l1_a","current_l2_a","current_l3_a"];
+const colors=["#245da6","#b65c1d","#7947a3"];
+function renderPhases(row){
+  if($("phase-panel").hidden)return;
+  const old=row&&Object.values(row.quality||{}).every(q=>q==="stale");
+  const a=phaseKeys.map(k=>old?null:row?.[k]);
+  $("phase-values").querySelectorAll("b").forEach((b,i)=>b.textContent=Number.isFinite(a[i])?num(a[i],3)+" A":"—");
+  const n=a.filter(Number.isFinite).length;
+  let detail=old?"Sin lectura reciente. Se conserva el histórico.":n===0?"Importa las columnas current_l1_a, current_l2_a y current_l3_a para comparar las tres fases.":n<3?"Lectura incompleta. El desbalance queda pendiente.":"Corriente media nula. El porcentaje no está definido.";
+  if(n===3&&row.current_a>0){
+    const delta=a.map(v=>v-row.current_a);
+    const max=Math.max(...delta.map(Math.abs));
+    const i=delta.findIndex(v=>Math.abs(v)===max);
+    detail=max<.0005?"Las tres fases coinciden.":"Mayor desviación en L"+(i+1)+" · "+(delta[i]>0?"+":"−")+num(max,3)+" A respecto a la media.";
+  }
+  write("phase-status",detail);
+}
+function drawPhases(){
+  const chart=$("phase-chart"), ctx=chart.getContext("2d"), w=chart.clientWidth,h=chart.clientHeight;
+  if(!w||!h)return;
+  const ratio=Math.min(2,devicePixelRatio||1);
+  if(chart.width!==Math.round(w*ratio)||chart.height!==Math.round(h*ratio)){
+    chart.width=Math.round(w*ratio);chart.height=Math.round(h*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+  const rows=state.readings.slice(-100);
+  const points=rows.flatMap(row=>phaseKeys.map(k=>row[k])).filter(Number.isFinite);
+  $("phase-empty").hidden=points.length>0;
+  if(!points.length){
+    write("phase-empty","Sin lecturas de fase");
+    return;
+  }
+  const min=Math.min(...points),max=Math.max(...points),pad=Math.max(.025,(max-min)*.16);
+  const lo=Math.max(0,min-pad),hi=max+pad;
+  const first=rows[0].ts,end=rows.at(-1).ts;
+  const x=t=>first===end?w/2:57+(w-78)*(t-first)/(end-first), y=v=>11+(h-40)*(hi-v)/(hi-lo);
+  ctx.font="11px Segoe UI, sans-serif";
+  ctx.lineWidth=1;ctx.fillStyle="#586676";ctx.textAlign="right";ctx.strokeStyle="#e4e9ef";
+  for(let j=0;j<4;j++){
+    const v=lo+(hi-lo)*j/3;
+    ctx.fillText(num(v,3)+" A",50,y(v)+4);ctx.beginPath();ctx.moveTo(57,y(v));ctx.lineTo(w-18,y(v));ctx.stroke();
+  }
+  const tick=t=>isDemo?num((t-demoStart)/3600,1)+" h":new Date(t*1000).toLocaleTimeString("es-PE",{hour12:false});
+  const ticks=first===end?[first]:w<460?[first,end]:[first,(first+end)/2,end];
+  for(const t of ticks){ctx.textAlign=t===end?"right":t===first?"left":"center";ctx.fillText(tick(t),x(t),h-5);}
+  phaseKeys.forEach((key,i)=>{
+    ctx.strokeStyle=ctx.fillStyle=colors[i];ctx.lineWidth=2;ctx.lineJoin="round";ctx.beginPath();
+    let prev=false;
+    rows.forEach((row,j)=>{
+      const v=row[key];
+      if(!Number.isFinite(v)){prev=false;return;}
+      const a=x(row.ts),b=y(v);
+      if(prev&&row.continuous!==false)ctx.lineTo(a,b);else ctx.moveTo(a,b);
+      if(j===rows.length-1||!prev||row.continuous===false)ctx.fillRect(a-2,b-2,4,4);
+      prev=true;
+    });
+    ctx.stroke();
+  });
+}
+$("jump-import").onclick=()=>{
+  $("plant-input").open=true;
+  $("plant-input").scrollIntoView({block:"center"});
+  $("plant-file").focus({preventScroll:true});
+};
+
 function renderTraining(plant, changed) {
-  const {run, latest, model, recorded_from: start, baseline} = state;
+  const {run, model, recorded_from: start, recorded_to: end, baseline} = state;
   const supported = Boolean(run.config);
   $("train-form").hidden = !supported || Boolean(model);
   $("model-download").hidden = !model;
@@ -260,10 +386,16 @@ function renderTraining(plant, changed) {
   $("plant-training").hidden = !plant;
   if (changed) {
     $("healthy").checked = false;
-    $("healthy-from").value = "";
-    $("healthy-to").value = "";
-    $("healthy-from").required = plant;
-    $("healthy-to").required = plant;
+    $("healthy-from").value = dateInput(start);
+    $("healthy-to").value = dateInput(end);
+    const choices = plant ? [["4 semanas (recomendado)", 2419200], ["1 semana (prueba)", 604800], ["Rango de fechas", "range"]] :
+      [["5 minutos (recomendado)", 300], ["72 segundos (estándar)", "standard"], ["15 minutos", 900], ["Rango de fechas", "range"]];
+    $("train-duration").replaceChildren(...[...choices, ["Personalizar", "custom"]].map(([name, value]) => new Option(name, value)));
+    $("custom-duration").value = "";
+    $("custom-duration").min = plant ? String(run.period / 3600) : "0.4";
+    $("custom-duration").max = plant ? "2160" : String((baseline?.max_duration_s || 3600) / 60);
+    write("custom-duration-label", plant ? "Duración en horas" : "Duración en minutos");
+    $("plant-training").open = false;
     $("limit-fields").replaceChildren();
     if (plant) {
       for (const signal of run.config.signals) {
@@ -288,38 +420,74 @@ function renderTraining(plant, changed) {
   } else if (!supported) {
     write("train-note", "Crea una sesión para usar el firmware de cuatro señales.");
   } else if (plant) {
-    write("train-note", start == null ? "Primero importa lecturas o conecta la adquisición en vivo." :
-      "Marca el tramo sano con varios ciclos por régimen. Datos del " + when(start) + " al " + when(latest.ts) + ".");
+    write("train-note", start == null ? "Sube un CSV o autoriza el registro para reunir un tramo sano." :
+      "Selecciona un tramo sano con varios ciclos por régimen. Histórico del " + when(start) + " al " + when(end) + ".");
   } else {
-    $("progress").value = baseline.ready;
-    $("progress").max = baseline.required;
-    write("training-count", baseline.ready + " / " + baseline.required);
-    write("train-note", "Estabiliza la temperatura a velocidad fija. El entrenamiento usa 36 lecturas. La prueba rápida usa " + baseline.quick_required + " lecturas (unos " + baseline.quick_required * run.period + " s).");
+    write("train-note", "Usa las señales seleccionadas con el ventilador estabilizado. Entrenar rápido usa " + baseline.quick_required + " lecturas (unos " + baseline.quick_required * run.period + " s).");
   }
   setTrainButton();
 }
 
-function setTrainButton() {
-  if (!state) return;
-  const ready = state.run.mode === "plant" ? state.recorded_from != null && $("healthy-from").value && $("healthy-to").value :
-    state.baseline?.ready >= state.baseline?.required;
-  const allowed = $("healthy").checked && $("train-form").dataset.busy !== "true" && !state.model;
-  $("train").disabled = !(ready && allowed);
-  const {baseline} = state;
-  $("train-quick").disabled = !(allowed && baseline?.quick_required && baseline.ready >= baseline.quick_required);
+function trainingDuration() {
+  const choice = $("train-duration").value;
+  if (choice === "range" || choice === "standard") return null;
+  if (choice !== "custom") return Number(choice);
+  const seconds = $("custom-duration").valueAsNumber * (state.run.mode === "plant" ? 3600 : 60);
+  return $("custom-duration").validity.valid ? Math.round(seconds) : NaN;
 }
 
-function renderPlantInput() {
+function setTrainButton() {
+  if (!state) return;
+  const {run, baseline, model, recorded_from: first, recorded_to: last} = state;
+  const plant = run.mode === "plant";
+  const choice = $("train-duration").value;
+  const duration = trainingDuration();
+  const fromCsv = state.readings.at(-1)?.acquisition === "csv";
+  const hasDates = plant || choice === "range" || (fromCsv && Number.isFinite(duration));
+  $("custom-duration-field").hidden = choice !== "custom";
+  $("custom-duration").disabled = choice !== "custom";
+  $("training-range").hidden = !hasDates;
+  $("healthy-to-field").hidden = choice !== "range";
+  $("healthy-from").required = hasDates;
+  $("healthy-to").required = choice === "range";
+  if (first != null && hasDates && !$("healthy-from").value) $("healthy-from").value = dateInput(first);
+  if (last != null && choice === "range" && !$("healthy-to").value) $("healthy-to").value = dateInput(last);
+  const start = inputTime("healthy-from");
+  const end = inputTime("healthy-to");
+  const consecutive = baseline?.consecutive ?? baseline?.ready ?? 0;
+  const count = Number.isFinite(duration) && duration ? Math.ceil(duration / run.period) : baseline?.required || 0;
+  if (!plant && baseline) {
+    $("progress").max = count;
+    $("progress").value = Math.min(consecutive, count);
+    write("training-count", Math.min(consecutive, count) + " / " + count);
+    $("bench-progress").hidden = hasDates;
+  }
+  const validWindow = choice === "range" ? end >= start : Number.isFinite(duration) && start + duration <= last + run.period;
+  const ready = hasDates ? first != null && Number.isFinite(start) && validWindow : !Number.isNaN(duration) && consecutive >= count;
+  const allowed = $("healthy").checked && $("train-form").dataset.busy !== "true" && !model;
+  $("train").disabled = !(ready && allowed);
+  $("train-quick").disabled = !(allowed && baseline?.quick_required && consecutive >= baseline.quick_required);
+}
+
+function renderDataInput(plant) {
   const {run} = state;
   const config = run.config;
+  $("plant-live").hidden = !plant;
+  $("csv-template").dataset.monitorDownload = plant ? "/api/plant/template" : "/api/bench/template";
+  write("input-heading", plant ? "Subir datos de entrenamiento y conectar planta" : "Subir datos de entrenamiento");
+  if (!plant) {
+    write("plant-config", "Importa un CSV del banco o vuelve a cargar el histórico exportado. Usa el intervalo de 2 s del ESP32.");
+    return;
+  }
   write("plant-config", "Intervalo " + config.period + " s · horizonte hasta " + num(config.horizon_h, 2) + " h de marcha" +
     (config.ambient ? " · ajuste térmico por aire" : ""));
   write("endpoint", "Sesión local del navegador. Exporta tus datos antes de cerrar.");
-  const example = {temp_c: 68.4, ambient_c: 61.2, vibration_mm_s: 2.1, current_a: 5.6, rpm: 1450};
+  const example = {vibration_mm_s:2.1,rpm:1450};
   const reading = {ts: "AAAA-MM-DDTHH:MM:SS-05:00", regime: "Receta A · fase estable", running: true};
   for (const signal of config.signals) {
     const [key] = field(signal, true);
-    reading[key] = example[key];
+    if(signal==="current")Object.assign(reading,{current_l1_a:5.63,current_l2_a:5.51,current_l3_a:5.66});
+    else reading[key] = example[key];
   }
   if (config.ambient) reading.ambient_c = example.ambient_c;
   write("plant-example", JSON.stringify({run_id: run.id, reading}, null, 2));
@@ -389,6 +557,54 @@ function demoHour(ts) {
   return (ts - demoStart) / 3600;
 }
 
+// Comparación manual de informes. No se almacena ni se emplea en el pronóstico.
+$("ir-compare").addEventListener("input",()=>{
+  const [base,last]=["ir-base","ir-last"].map(id=>$(id).valueAsNumber);
+  const valid=[base,last].every(n=>Number.isFinite(n)&&n>0);
+  const delta=(last-base)/base*100;
+  write("ir-change",valid&&Number.isFinite(delta)
+    ? "Cambio relativo "+(delta>0?"+":"")+num(delta,2)+" % · Revisar con mantenimiento y el criterio del fabricante."
+    : "Sin evaluación · Introduce dos mediciones positivas y comparables.");
+});
+
+// Bandas de presentación. No alteran los avisos ni la evaluación del monitoreo.
+const demoLevels=[
+  ["conforme","Conforme","Mantener el seguimiento."],
+  ["planificar","Programar mantenimiento","Planificar una revisión."],
+  ["pronto","Mantenimiento pronto","Priorizar la inspección."],
+  ["urgente","Urgente","Avisar de inmediato a mantenimiento."]
+];
+const caseNotes={
+  rodamiento:["La vibración crece a velocidad estable. Para investigar el rodamiento, compara ambos apoyos y su envolvente de alta frecuencia.",{vibration:"Aumento de vibración RMS",rpm:"Giro estable"}],
+  fases:["L1 sube y L2 baja. La corriente media puede permanecer estable y ocultar la diferencia entre fases.",{imbalance:"Diferencia entre las fases",current:"Media casi estable"}],
+  sobrecarga:["Las tres fases consumen más corriente mientras el giro cae ligeramente. Contrasta la carga con el régimen de referencia.",{current:"Aumento en las tres fases",rpm:"Caída leve de velocidad"}],
+  velocidad:["La velocidad cae y la corriente aumenta moderadamente. Comprueba la consigna de giro y la carga antes de atribuir una causa.",{rpm:"Pérdida de velocidad",current:"Mayor demanda de corriente",vibration:"Aumento leve de vibración"}]
+};
+function levelFor(row){
+  return row.score>=1?3:row.health<40?2:row.health<70?1:0;
+}
+function annotateDemo(demo,row){
+  const level=levelFor(row),[tone,title,action]=demoLevels[level];
+  const gauge=$("gauge");
+  gauge.dataset.tone=$("eta").dataset.tone=tone;
+  gauge.closest(".health").dataset.tone=tone;
+  gauge.setAttribute("aria-label",title+" · Salud "+Math.round(row.health)+" de 100");
+  write("health-state",title);
+  write("health-detail",action+" "+(level?shortNames[row.driver]+" determina el nivel.":"Señales dentro del margen inicial."));
+  if(demo.scenario==="fases"&&level<3)write("eta-detail","Se evalúa el desbalance actual sin proyectar una fecha.");
+  if(level===3)write("eta-detail",shortNames[row.driver]+" alcanzó el límite simulado.");
+  for(const [i,b] of Array.from($("case-levels").children).entries())b.setAttribute("aria-pressed",String(i===level));
+  for(const [key,card] of cards){
+    const label=caseNotes[demo.scenario][1][key];
+    const dominant=level>0&&row.driver===key;
+    card.dataset.tone=dominant?tone:"neutral";
+    card.classList.toggle("driver",dominant);
+    const status=card.querySelector(".signal-quality");
+    status.textContent=label?(row.ts<=demoStart+5*3600?"Referencia inicial":label):"";
+    status.dataset.tone=card.dataset.tone;
+  }
+}
+
 async function startDemo() {
   document.body.classList.add("demo-page");
   document.title = "Demostración · Gemelo digital";
@@ -396,29 +612,25 @@ async function startDemo() {
   $("demo-tab").setAttribute("aria-current", "page");
   $("demo-tab").removeAttribute("target");
   for (const id of ["session-actions", "connect", "training-setup", "monitor-downloads"]) $(id).hidden = true;
-  for (const id of ["demo-controls", "demo-downloads", "demo-legend", "demo-pitch"]) $(id).hidden = false;
+  for (const id of ["demo-controls", "demo-downloads", "demo-legend", "demo-info"]) $(id).hidden = false;
   $("history").open = true;
   write("mode", "Demostración · Datos sintéticos");
-  write("source", "Motor del ventilador del secadero");
-  write("demo-legend", "Trazo continuo con interpolación entre lecturas simuladas. Trazo discontinuo para la referencia aprendida.");
+  write("source", "Motor de secado · Valores y límites ilustrativos");
+  write("demo-legend", "Línea continua · señal simulada   /   Línea discontinua · referencia aprendida");
   write("link-state", "Cargando reproducción…");
 
   try {
-    const scenarios = [14, 20, 26];
-    const entries = await Promise.all(scenarios.map(angle => request("/api/presentation?angulo=" + angle)));
-    const byAngle = new Map(entries.map(entry => [entry.angle, entry]));
-    const angleSelect = $("demo-angle");
-    const requestedAngle = Number(new URLSearchParams(location.search).get("angulo"));
-    let angle = byAngle.has(requestedAngle) ? requestedAngle : 20;
-    angleSelect.value = angle;
-    const total = byAngle.get(angle).readings.length - 1 - byAngle.get(angle).initial_index;
+    const cases=await request("/api/presentation");
+    const selector=$("case-select");
+    let demo=cases[selector.value];
+    const total=demo.readings.length-1-demo.initial_index;
     const play = $("demo-play");
     const reset = $("demo-reset");
     const slider = $("demo-hour");
     const downloads = document.querySelectorAll("[data-demo-csv]");
     let progress = 0, frame = null, previousFrame = null, lastPaint = -Infinity;
-    let lastHour = -1, lastAngle;
-    const fieldKeys = ["temp_c", "ambient_c", "vibration_mm_s", "current_a", "rpm"];
+    let lastHour=-1;
+    const fieldKeys=["vibration_mm_s","current_a","rpm",...phaseKeys];
     const mm = value => value.toLocaleString("es-PE", {minimumFractionDigits:2,maximumFractionDigits:2});
     const lerp = (a,b,f) => Number.isFinite(a) && Number.isFinite(b) ? a + (b-a)*f : a;
 
@@ -429,8 +641,11 @@ async function startDemo() {
         row[key]=lerp(a[key],b[key],f);
         row.references[key]=lerp(a.references?.[key],b.references?.[key],f);
       }
+      const amps=phaseKeys.map(k=>row[k]);
+      row.imbalance_pct=amps.every(Number.isFinite)&&row.current_a>0?100*Math.max(...amps.map(a=>Math.abs(a-row.current_a)))/row.current_a:null;
       if(a.driver===b.driver && (a.health>=50)===(b.health>=50) && (a.score>=1)===(b.score>=1)) {
-        row.health=lerp(a.health,b.health,f);
+        row.health=Math.round(lerp(a.health,b.health,f));
+        row.score=lerp(a.score,b.score,f);
       }
       if(a.forecast?.confirmed && b.forecast?.confirmed && a.forecast.driver===b.forecast.driver) {
         row.forecast={...a.forecast};
@@ -440,12 +655,12 @@ async function startDemo() {
     }
 
     function renderProgress() {
-      const {run, model, readings, alerts, condition_forecasts: forecasts, initial_index: first} = byAngle.get(angle);
+      const {run, model, readings, alerts, condition_forecasts: forecasts, initial_index: first} = demo;
       demoStart = readings[first].ts;
       const hour = Math.floor(progress);
       const index = first + hour;
       const reading = readings[index];
-      const changed = hour!==lastHour || angle!==lastAngle;
+      const changed = hour!==lastHour;
       if(changed) {
         const visibleAlerts = alerts.filter(alert => alert.opened <= reading.ts)
           .map(alert => alert.closed > reading.ts ? {...alert, closed: null} : alert);
@@ -453,15 +668,22 @@ async function startDemo() {
           .map(forecast => forecast.settled > reading.ts ? {...forecast, outcome: null, settled: null, lead_s: null} : forecast);
         state = {run, model, latest:reading, readings:[], alerts:visibleAlerts,condition_forecasts:visibleForecasts};
         lastHour=hour;
-        lastAngle=angle;
+
         for (const link of downloads) {
-          link.href = "/api/presentation/" + link.dataset.demoCsv + ".csv?hora=" + hour + "&angulo=" + angle;
+          link.dataset.scenario=demo.scenario;
+          link.href = "/api/presentation/" + link.dataset.demoCsv + ".csv?hora=" + hour+"&escenario="+demo.scenario;
           link.dataset.demoHour = hour;
-          link.dataset.demoAngle = angle;
+
         }
-        const reference = model.references[reading.regime]?.vibration;
-        if(reference)write("demo-threshold","Referencia "+mm(reference.center)+" mm/s · Umbral "+mm(reference.center+reference.limit)+" mm/s");
-        $("demo-fan-link").href = "ventilador.html?angulo=" + angle;
+        const refs=model.references[reading.regime];
+        const threshold={
+          rodamiento:"Vibración · "+mm(refs.vibration.center)+" → "+mm(refs.vibration.center+refs.vibration.limit)+" mm/s",
+          fases:"Desbalance · "+demo.phase_limit+" % de la media",
+          sobrecarga:"Corriente media · "+mm(refs.current.center)+" → "+mm(refs.current.center+refs.current.limit)+" A",
+          velocidad:"Velocidad · "+num(refs.rpm.center,0)+" → "+num(refs.rpm.center-refs.rpm.limit,0)+" RPM"
+        };
+        write("demo-threshold","Límite simulado · "+threshold[demo.scenario]);
+
       }
       const latest = between(reading,readings[index+1],progress-hour);
       state.latest = latest;
@@ -477,6 +699,7 @@ async function startDemo() {
       write("last-reading","Marcha simulada · "+clock);
       renderIndicators(latest, true, false);
       renderSignals(true, false, !cards.size);
+      annotateDemo(demo,latest);
       if (changed && $("history").open) renderHistory();
     }
 
@@ -518,15 +741,34 @@ async function startDemo() {
       progress=slider.valueAsNumber;
       renderProgress();
     });
-    angleSelect.addEventListener("change", () => {
+
+    function selectCase(){
       pause();
-      angle = Number(angleSelect.value);
+      demo=cases[selector.value];
+      lastHour=-1;
+      write("case-note",caseNotes[demo.scenario][0]);
+      $("case-levels").replaceChildren(...demoLevels.map(([tone,title],i)=>{
+        const button=document.createElement("button");
+        const samples=demo.readings.slice(demo.initial_index).map((row,hour)=>({row,hour}))
+          .filter(({row})=>levelFor(row)===i);
+        const hour=i===0?0:samples[Math.floor(samples.length/2)]?.hour;
+        button.type="button";
+        button.dataset.tone=tone;
+        button.textContent=title;
+        button.title="Ver hora "+hour;
+        button.disabled=!samples.length;
+        button.addEventListener("click",()=>{pause();progress=hour;renderProgress()});
+        return button;
+      }));
       renderProgress();
-    });
+    }
+    selector.addEventListener("change",selectCase);
+    selector.disabled=false;
+    $("case-panel").hidden=false;
     slider.max = total;
     slider.step = "any";
-    for (const control of [play, reset, slider, angleSelect]) control.disabled = false;
-    renderProgress();
+    for (const control of [play, reset, slider]) control.disabled = false;
+    selectCase();
   } catch {
     write("link-state", "Reproducción sin cargar");
     message("Recarga esta pestaña para volver a intentar la reproducción.", "bad");
@@ -543,6 +785,204 @@ function openReview(row, forecast) {
   message("", "neutral", "review-error");
   $("review-dialog").showModal();
 }
+
+function sensorParams() {
+  const params = new URLSearchParams({run: state.run.id});
+  if ($("sensor-mode").value) params.set("mode", $("sensor-mode").value);
+  return params;
+}
+
+function resetSensorAnalysis() {
+  sensorAnalysisVersion++;
+  $("sensor-analysis").hidden = true;
+  $("sensor-analyze").disabled = false;
+}
+
+async function analyzeSensors() {
+  const version = ++sensorAnalysisVersion;
+  const params = sensorParams();
+  params.set("stat", "1");
+  $("sensor-analyze").disabled = true;
+  $("sensor-analysis").hidden = false;
+  $("sensor-analysis-method").hidden = true;
+  $("sensor-analysis-results").hidden = true;
+  $("sensor-analysis-status").dataset.tone = "neutral";
+  write("sensor-analysis-status", "Analizando preavisos y fallas confirmadas…");
+  write("sensor-analysis-scope", "");
+  try {
+    const report = await request("/api/sensors?" + params);
+    if (version === sensorAnalysisVersion) renderSensorAnalysis(report, params.has("mode"));
+  } catch (error) {
+    if (version === sensorAnalysisVersion) write("sensor-analysis-status", error.message);
+  } finally {
+    if (version === sensorAnalysisVersion) $("sensor-analyze").disabled = false;
+  }
+}
+
+function renderSensorAnalysis(report, filtered) {
+  const {status, pairs, eligible_failures: eligible, registered_failures: registered, min_pairs: minimum,
+    horizon_s: horizon, margin_s: margin, signals} = report;
+  const guidance = {
+    training: "Entrena una referencia sana para evaluar sus preavisos.",
+    window: "El horizonte de la sesión debe ser mayor que el margen para intervenir.",
+    no_failures: "Registra fallas confirmadas " + (filtered ? "del modo seleccionado." : "en esta sesión."),
+  };
+  if (status !== "evaluated" || !pairs) {
+    write("sensor-analysis-status", "Evidencia insuficiente.");
+    write("sensor-analysis-scope", guidance[status] || (eligible ?
+      "Faltan tramos sin falla registrada del mismo régimen para comparar." :
+      "Las fallas registradas requieren lecturas completas y continuas del mismo régimen durante el horizonte previo."));
+    return;
+  }
+  const supported = signals.filter((row) => row.supported).map((row) => shortNames[row.signal]);
+  $("sensor-analysis-status").dataset.tone = supported.length ? "good" : "neutral";
+  write("sensor-analysis-status", supported.length ? "Señales con evidencia predictiva: " + supported.join(", ") + "." : "Evidencia insuficiente.");
+  const bench = state.run.mode === "bench";
+  const divisor = bench ? 1 : 3600;
+  const unit = bench ? " s" : " h de marcha";
+  const scope = "Preavisos entre " + num(margin / divisor, 2) + " y " + num(horizon / divisor, 2) + unit +
+    " antes de cada falla o del fin del tramo de control.";
+  write("sensor-analysis-scope", pairs + " de " + registered + " fallas emparejadas. " + scope +
+    (pairs < minimum ? " Con estas señales se necesitan al menos " + minimum + " pares para detectar una diferencia al 5 %." : ""));
+  $("sensor-analysis-rows").replaceChildren(...signals.map((row) => {
+    const tr = document.createElement("tr");
+    const p = row.adjusted_p < .001 ? "< " + num(.001, 3) : num(row.adjusted_p, 3);
+    for (const value of [shortNames[row.signal], row.failure_warnings + " / " + pairs, row.control_warnings + " / " + pairs,
+      row.lead_s == null ? "—" : num(row.lead_s / divisor, 2) + unit, p,
+      row.supported ? "Con evidencia" : "Evidencia insuficiente"]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.append(td);
+    }
+    if (row.supported) tr.lastElementChild.dataset.tone = "good";
+    return tr;
+  }));
+  $("sensor-analysis-results").hidden = false;
+  $("sensor-analysis-method").hidden = false;
+}
+
+async function refreshSensors() {
+  if (!state?.run.config) return;
+  const version = ++sensorVersion;
+  const params = sensorParams();
+  write("sensor-status", "Comparando preavisos con las fallas registradas…");
+  try {
+    const report = await request("/api/sensors?" + params);
+    if (version !== sensorVersion) return;
+    sensorReport = report;
+    $("sensor-mode").replaceChildren(new Option("Todos los modos", ""), ...report.modes.map((mode) => new Option(mode, mode)));
+    $("sensor-mode").value = params.get("mode") || "";
+    renderSensors();
+  } catch (error) {
+    if (version === sensorVersion) write("sensor-status", error.message);
+  }
+}
+
+function renderSensors() {
+  if (!sensorReport) return;
+  const {eligible_failures: eligible, excluded_failures: excluded, horizon_s: horizon, margin_s: margin,
+    groups, candidate, failures} = sensorReport;
+  const visible = eligible > 0;
+  $("sensor-compare-controls").hidden = !state.model;
+  $("sensor-results").hidden = !visible;
+  $("sensor-candidate").hidden = !candidate;
+  $("failure-events").hidden = !failures.length;
+  const bench = state.run.mode === "bench";
+  const divisor = bench ? 1 : 3600;
+  const unit = bench ? " s" : " h de marcha";
+  const scope = num(margin / divisor, 2) + " a " + num(horizon / divisor, 2) + unit + " para anticipar.";
+  const status = !state.model ? "Entrena el modelo para comparar sus preavisos con las fallas registradas." :
+    !visible ? "Faltan fallas confirmadas con lecturas completas después del entrenamiento." :
+      eligible + (eligible === 1 ? " falla evaluable. " : " fallas evaluables. ") + scope;
+  write("sensor-status", status + (excluded ? " Fallas sin cobertura suficiente: " + excluded + "." : ""));
+  const signalList = (row) => row.signals.map((signal) => shortNames[signal]).join(" + ");
+  if (candidate) write("sensor-candidate", "Menor conjunto en esta muestra: " + signalList(candidate) +
+    ". Anticipó las mismas " + candidate.hits + " fallas que el conjunto completo. Valídalo en otros ventiladores antes de comprar.");
+  const size = Number($("sensor-size").value);
+  $("sensor-rows").replaceChildren(...(visible ? groups : []).filter((row) => !size || row.signals.length === size).map((row) => {
+    const tr = document.createElement("tr");
+    for (const value of [signalList(row), row.hits, row.misses, row.unmatched,
+      row.lead_s == null ? "—" : num(row.lead_s / divisor, 2) + unit]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.append(td);
+    }
+    return tr;
+  }));
+  $("failure-list").replaceChildren(...failures.map((failure) => {
+    const record = document.createElement("div");
+    record.className = "record";
+    const info = document.createElement("p");
+    info.textContent = failure.mode + " · " + failure.regime + " · " + when(failure.observed) + " · OT " + failure.work_order;
+    const remove = document.createElement("button");
+    remove.className = "button quiet";
+    remove.type = "button";
+    remove.textContent = "Quitar";
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("¿Quitar la falla de la orden " + failure.work_order + "?")) return;
+      try {
+        await request("/api/failures/remove", {run_id: state.run.id, id: failure.id});
+        resetSensorAnalysis();
+        await refreshSensors();
+      } catch (error) {
+        write("sensor-status", error.message);
+      }
+    });
+    record.append(info, remove);
+    return record;
+  }));
+}
+
+$("sensor-evidence").addEventListener("toggle", () => {
+  if ($("sensor-evidence").open) refreshSensors();
+});
+$("sensor-refresh").addEventListener("click", refreshSensors);
+$("sensor-analyze").addEventListener("click", analyzeSensors);
+$("sensor-mode").addEventListener("change", () => {
+  resetSensorAnalysis();
+  refreshSensors();
+});
+$("sensor-size").addEventListener("change", renderSensors);
+$("failure-add").addEventListener("click", () => {
+  $("failure-form").reset();
+  $("failure-observed").value = dateInput(state.recorded_to);
+  $("failure-regime").value = state.run.mode === "bench" ? "Banco" : state.readings.at(-1)?.regime || "";
+  message("", "neutral", "failure-error");
+  $("failure-dialog").showModal();
+});
+$("failure-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("failure-save").disabled = true;
+  try {
+    await request("/api/failures", {run_id: state.run.id, observed: inputTime("failure-observed"),
+      regime: $("failure-regime").value, mode: $("failure-mode").value, work_order: $("failure-order").value});
+    $("failure-dialog").close();
+    resetSensorAnalysis();
+    await refreshSensors();
+  } catch (error) {
+    message(error.message, "bad", "failure-error");
+  } finally {
+    $("failure-save").disabled = false;
+  }
+});
+
+async function changeRecording(action) {
+  recordingBusy = true;
+  renderRecording();
+  try {
+    await request("/api/recording", {run_id: state.run.id, action, stable: action === "start"});
+    message();
+    await refresh();
+  } catch (error) {
+    message(error.message, "bad");
+  } finally {
+    recordingBusy = false;
+    renderRecording();
+  }
+}
+
+$("record-start").addEventListener("click", () => changeRecording("start"));
+$("record-pause").addEventListener("click", () => changeRecording("pause"));
 
 async function stopSerial() {
   const link = serial;
@@ -579,7 +1019,7 @@ async function readSerial(link) {
           continue;
         }
         if (reading?.device === "m302-bench-v1") {
-          message("Carga el firmware M302Banco de cuatro señales y vuelve a conectar.", "bad");
+          message("Carga el firmware MotorBanco de cuatro señales y vuelve a conectar.", "bad");
           return;
         }
         if (reading?.device !== "m302-bench-v2") continue;
@@ -598,6 +1038,7 @@ async function readSerial(link) {
     reader?.releaseLock();
     await link.port.close().catch(() => {});
     if (serial === link) serial = null;
+    await request("/api/recording", {run_id: link.runId, action: "pause"}).catch(() => {});
     await refresh().catch(() => {});
   }
 }
@@ -651,6 +1092,121 @@ $("session").addEventListener("change", async () => {
   }
 });
 
+function sessionLabel(run) {
+  return run.name + " · " + run.id;
+}
+
+function renderSessionManager() {
+  const list = $("manage-list");
+  const {run, runs, playing} = state;
+  const available = runs.map((row) => ({...row,
+    busy: row.recording_phase !== "paused" || serial?.runId === row.id || (playing && row.id === run.id),
+    current: row.id === run.id,
+  }));
+  const selectable = new Set(available.filter((row) => !row.busy).map((row) => row.id));
+  for (const id of selectedSessions) {
+    if (!selectable.has(id)) selectedSessions.delete(id);
+  }
+  const fingerprint = JSON.stringify(available);
+  if (list.dataset.fingerprint !== fingerprint) {
+    list.dataset.fingerprint = fingerprint;
+    const scroll = list.scrollTop;
+    const focused = document.activeElement?.value;
+    list.replaceChildren(...available.map((row) => {
+      const item = document.createElement("label");
+      item.className = "session-row";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = row.id;
+      input.disabled = row.busy;
+      input.setAttribute("aria-label", "Seleccionar " + sessionLabel(row));
+      const title = document.createElement("span");
+      const name = document.createElement("strong");
+      name.textContent = sessionLabel(row);
+      const status = document.createElement("span");
+      status.className = "muted";
+      status.textContent = row.busy ? "En uso · pausa el registro o desconecta el ESP32" : row.current ? "Sesión actual" : "";
+      title.append(name, status);
+      item.append(input, title);
+      return item;
+    }));
+    list.scrollTop = scroll;
+    if (focused) list.querySelectorAll("input").forEach((input) => {
+      if (input.value === focused && !input.disabled) input.focus({preventScroll: true});
+    });
+  }
+  for (const input of list.querySelectorAll("input")) input.checked = selectedSessions.has(Number(input.value));
+  const count = selectedSessions.size;
+  write("selection-count", count === 1 ? "1 seleccionada" : count + " seleccionadas");
+  $("remove-review").disabled = !count || removalBusy;
+  $("manage-picker").hidden = !!pendingRemoval;
+  $("remove-confirm").hidden = !pendingRemoval;
+  $("remove-session").disabled = removalBusy || !pendingRemoval || pendingRemoval.some((id) => !selectable.has(id));
+  $("remove-cancel").disabled = removalBusy;
+  $("manage-close").disabled = removalBusy;
+}
+
+$("manage-list").addEventListener("change", (event) => {
+  const input = event.target;
+  const id = Number(input.value);
+  if (input.checked) selectedSessions.add(id);
+  else selectedSessions.delete(id);
+  message("", "neutral", "manage-message");
+  renderSessionManager();
+});
+$("manage-sessions").addEventListener("click", () => {
+  message("", "neutral", "manage-message");
+  renderSessionManager();
+  $("manage-dialog").showModal();
+});
+$("remove-review").addEventListener("click", () => {
+  if (!selectedSessions.size || removalBusy) return;
+  const sessions = state.runs.filter((row) => selectedSessions.has(row.id));
+  pendingRemoval = sessions.map((row) => row.id);
+  const count = sessions.length;
+  write("remove-description", (count === 1 ? "Se eliminará 1 sesión" : "Se eliminarán " + count + " sesiones") +
+    " con su historial y modelo. El borrado es permanente.");
+  $("remove-list").replaceChildren(...sessions.map((row) => {
+    const item = document.createElement("li");
+    item.textContent = sessionLabel(row);
+    return item;
+  }));
+  renderSessionManager();
+  $("remove-cancel").focus();
+});
+$("remove-cancel").addEventListener("click", () => {
+  pendingRemoval = null;
+  message("", "neutral", "manage-message");
+  renderSessionManager();
+  $("remove-review").focus();
+});
+$("manage-dialog").addEventListener("cancel", (event) => {
+  if (removalBusy || pendingRemoval) event.preventDefault();
+  if (pendingRemoval && !removalBusy) $("remove-cancel").click();
+});
+$("manage-dialog").addEventListener("close", () => {
+  pendingRemoval = null;
+  selectedSessions.clear();
+});
+$("remove-session").addEventListener("click", async () => {
+  if (!pendingRemoval || $("remove-session").disabled) return;
+  const ids = pendingRemoval;
+  removalBusy = true;
+  renderSessionManager();
+  try {
+    const result = await request("/api/runs/remove", {run_ids: ids});
+    $("manage-dialog").close();
+    const count = result.ids.length;
+    message(count === 1 ? "Se eliminó 1 sesión." : "Se eliminaron " + count + " sesiones.");
+    await refresh().catch(() => {});
+  } catch (error) {
+    message(error.message, "bad", "manage-message");
+  } finally {
+    removalBusy = false;
+    renderSessionManager();
+  }
+});
+
 $("new-session").addEventListener("click", () => {
   message("", "neutral", "session-error");
   $("session-dialog").showModal();
@@ -658,7 +1214,7 @@ $("new-session").addEventListener("click", () => {
 $("session-mode").addEventListener("change", () => {
   const plant = $("session-mode").value === "plant";
   $("plant-options").hidden = !plant;
-  write("session-note", plant ? "Registra los datos del motor por receta o fase de secado." : "Usa el firmware de cuatro señales del ESP32.");
+  write("session-note", plant ? "Registra los datos del motor por receta o fase de secado." : "Selecciona el banco para conectar el ESP32 por USB.");
 });
 $("plant-horizon").addEventListener("input", () => {
   const horizon = $("plant-horizon").valueAsNumber;
@@ -674,7 +1230,7 @@ $("session-form").addEventListener("submit", async (event) => {
   const data = plant ? {
     name: $("plant-name").value, period: $("plant-period").valueAsNumber,
     signals: [...document.querySelectorAll('input[name="channel"]:checked')].map((input) => input.value),
-    ambient: $("plant-ambient").checked, horizon_h: $("plant-horizon").valueAsNumber,
+    ambient: false, horizon_h: $("plant-horizon").valueAsNumber,
     review_h: $("plant-review").valueAsNumber,
   } : {updated: true};
   try {
@@ -696,9 +1252,14 @@ $("train-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = {run_id: state.run.id, healthy: $("healthy").checked};
   if (event.submitter === $("train-quick")) data.quick = true;
+  if (!data.quick) {
+    const choice = $("train-duration").value;
+    const duration = trainingDuration();
+    if (duration !== null) data.duration_s = duration;
+    if (!$("training-range").hidden) data.from = inputTime("healthy-from");
+    if (choice === "range") data.to = inputTime("healthy-to") + .999;
+  }
   if (state.run.mode === "plant") {
-    data.from = new Date($("healthy-from").value).getTime() / 1000;
-    data.to = new Date($("healthy-to").value).getTime() / 1000 + .999;
     data.limits = Object.fromEntries([...$("limit-fields").querySelectorAll("input")]
       .filter((input) => input.value).map((input) => [input.dataset.limit, input.valueAsNumber]));
   }
@@ -706,8 +1267,10 @@ $("train-form").addEventListener("submit", async (event) => {
   setTrainButton();
   try {
     await request("/api/train", data);
+    resetSensorAnalysis();
     await refresh();
     message(data.quick ? "Referencia rápida lista para la prueba de banco." : "Referencia entrenada. El tablero evalúa las lecturas nuevas.");
+    if ($("sensor-evidence").open) refreshSensors();
   } catch (error) {
     message(error.message, "bad");
   } finally {
@@ -722,8 +1285,13 @@ $("import-form").addEventListener("submit", async (event) => {
   const runId = state.run.id;
   try {
     const file = $("plant-file").files[0];
-    const result = await request("/api/plant/import", {run_id: runId, csv: await file.text()});
+    const result = await request("/api/import", {run_id: runId, csv: await file.text()});
+    if (result.imported && state.run.id === runId) resetSensorAnalysis();
     await refresh();
+    if (state.run.id === runId && result.imported && !state.model) {
+      if ($("train-duration").value === "range") $("healthy-to").value = dateInput(state.recorded_to);
+      setTrainButton();
+    }
     message(result.imported ? "Lecturas importadas: " + result.imported + "." : "El CSV no contiene lecturas posteriores a la última guardada.");
     $("plant-file").value = "";
   } catch (error) {
@@ -744,6 +1312,7 @@ $("review-form").addEventListener("submit", async (event) => {
   $("save-review").disabled = true;
   try {
     await request(forecast ? "/api/forecasts/" + id + "/intervention" : "/api/alerts/" + id + "/review", data);
+    if (forecast) resetSensorAnalysis();
     $("review-dialog").close();
     await refresh();
   } catch (error) {

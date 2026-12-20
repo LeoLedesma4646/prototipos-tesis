@@ -6,7 +6,7 @@
 window.conjuntoSecador=(()=>{
   const tau=Math.PI*2;
   const parts={
-    motor:["Motor central","La carcasa aleteada y los dos apoyos quedan entre los rodetes. La potencia, las dimensiones internas y el método de refrigeración requieren ficha técnica."],
+    motor:["Motor central","Los apoyos del motor son ilustrativos. Falta verificar el despiece. La potencia, las dimensiones internas y el método de refrigeración requieren ficha técnica."],
     caja:["Caja de bornes","Caja superior con tapa, tornillos y entradas de cable. La disposición de las conexiones es esquemática."],
     "salida-i":["Salida de aire izquierda","La voluta dirige el aire tangencialmente hacia abajo, a la batería. Orientación por verificar."],
     "salida-d":["Salida de aire derecha","Descarga tangencial descendente de la otra turbina. Falta confirmar la orientación de ambas salidas en planta."],
@@ -18,7 +18,8 @@ window.conjuntoSecador=(()=>{
     "apoyo-d":["Apoyo derecho","Segundo Banner QM30VT3-KQP en el piloto. Permite comparar ambos apoyos en el mismo régimen, con un puerto adicional."],
   };
   const sensors={pt100:[-.31,.34,.06],vibracion:[.31,.26,.52]};
-  const mount=sign=>[.097,.442,sign*.485];
+  // Puntos propuestos sobre los escudos fijos, a las 12 h y fuera de las aletas.
+  const mount=sign=>[0,.408,sign*.55];
   // La rotación de ambas volutas es de −90° en XY. El motor y la caja de bornes conservan su posición.
   const outlet={x:.528,depth:1.3465,y:-1.0685};
   // La segunda foto sugiere menor ancho axial. El factor es solo gráfico.
@@ -168,9 +169,9 @@ window.conjuntoSecador=(()=>{
       if(points)model.mark("sensores",()=>model.identify(s===1?"apoyo-i":"apoyo-d",()=>{
         const [x,y,z]=mount(s);
         const key=s===1?"apoyo-i":"apoyo-d";
-        box([x,y-.019,z],[.142,.043,.116],"#87999a");
+        box([x,y-.034,z],[.146,.067,.092],"#87999a");
         box([x,y+.026,z],[.142,.06,.117],"#253b42");
-        box([x,y+.061,z],[.14,.013,.113],"#15766f");
+        box([x,y+.061,z],[.14,.013,.113],"#efa72f");
         box([x+.013,y+.070,z],[.068,.007,.043],"#edf2ef");
         for(const a of [-1,1])for(const d of [-1,1])box([x+a*.059,y+.072,z+d*.042],[.011,.012,.011],metal);
         const lead=[[x+.07,y+.02,z],[x+.22,y+.035,z],[x+.265,y+.118,z],[x+.265,y+.29,z]].map(at);

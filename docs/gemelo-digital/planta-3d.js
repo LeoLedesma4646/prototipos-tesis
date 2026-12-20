@@ -204,6 +204,10 @@ function showNet(type,id,scroll=true){
 }
 function syncNet(){
   const on=wiring(),type=plantLayer.value;
+  const quick=el("net-only");
+  quick.hidden=!on||!isNet();
+  quick.setAttribute("aria-pressed",String(isolateLayer.checked));
+  quick.textContent=isolateLayer.checked?"Mostrar planta":"Solo IoT";
   el("dimension-toggle").hidden=on||!!type||!trieste3D.notes[currentFrame];
   el("control-wires-toggle").hidden=on||!!type||!["general","fig72","hu","en","clima"].includes(currentFrame);
   el("net-tools").hidden=el("banner-key").hidden=!on;
@@ -261,7 +265,7 @@ function plant(currentId) {
     pasta:!el("hide-pasta").checked,motors:true,panels:el("show-panels").checked&&!plantLayer.value&&currentFrame!=="piso"};
   if(wiring()){
     const isolated=isNet()&&isolateLayer.checked;
-    if(!isolated)layout.draw(model,{...flags,labels:false,travel:false,panels:false});
+    if(!isolated)layout.draw(model,{...flags,labels:false,travel:false,panels:el("show-panels").checked});
     installation.draw(model,netPlan(),{frame:currentFrame,area:area.value,motor:currentId,
       layer:plantLayer.value,labels:el("show-labels").checked,isolated});
     return model;
@@ -593,7 +597,7 @@ function applyLayer() {
   if(plantLayer.selectedOptions[0]?.disabled)plantLayer.value="";
   const type=plantLayer.value;
   inspector.mode(type==="seleccion");
-  el("plant-isolate-control").hidden=!type;
+  el("plant-isolate-control").hidden=!type||wiring()&&isNet()&&currentFrame==="general";
   view.highlight(wiring()&&isNet()?"":type,isolateLayer.checked);
 }
 function setLayer(){
@@ -603,12 +607,12 @@ function setLayer(){
   if(type==="motores")isolateLayer.checked=true;
   if(!legacy.checked){
     allWiring.checked=isNet()||type==="seleccion"&&allWiring.checked;
-    if(isNet()){ensureSec();isolateLayer.checked=true;}
+    if(isNet()){ensureSec();isolateLayer.checked=!(type==="red"&&currentFrame==="general");}
     if(thermalLayer()){isolateLayer.checked=true;el("hide-pasta").checked=false;}
   }else if(type==="cables")allWiring.checked=true;
   if(motorLayer())active=type==="sensores"?"pt100":"ventilador";
   applyLayer();
-  if(type!=="seleccion")focusSelectedFrame();
+  if(type!=="seleccion"&&!(currentFrame==="general"&&type==="red"))focusSelectedFrame();
   select(active);
 }
 function changeLocation(){
@@ -786,8 +790,15 @@ banner.init((plan,key)=>{
     resetInspector();focusSelectedFrame();select("");
   }
 },showNet);
+el("net-only").addEventListener("click",()=>{
+  isolateLayer.checked=!isolateLayer.checked;
+  resetInspector();applyLayer();select("");
+});
 for(const btn of document.querySelectorAll("[data-network]"))btn.addEventListener("click",()=>{
-  if(btn.id==="net-start"&&wiring())frame(currentFrame);
+  if(btn.id==="net-start"&&wiring()&&currentFrame==="general"){
+    plantLayer.value="";allWiring.checked=false;isolateLayer.checked=false;
+    resetInspector();applyLayer();select("");
+  }else if(btn.id==="net-start"&&wiring())frame(currentFrame);
   else{
     if(btn.dataset.scope)frame(btn.dataset.scope);
     showNet(btn.dataset.network,undefined,!!btn.closest(".net-panel"));
@@ -818,7 +829,10 @@ if(Object.hasOwn(installation.layers,query.get("capa"))&&hasSec()){
     if(query.get("capa")!=="red")plantLayer.value=query.get("capa");
     applyLayer();focusSelectedFrame();select("");
   }
-  else showNet(query.get("capa"),undefined,false);
+  else {
+    showNet(query.get("capa"),undefined,false);
+    if(query.get("solo")==="1"&&!isolateLayer.checked)el("net-only").click();
+  }
 }else if(["extraccion","humedad","ambiente","motores","canas","serpentin","retorno"].includes(query.get("capa"))){
   const desired=[...plantLayer.options].find(o=>o.value===query.get("capa"));
   if(desired&&!desired.disabled){plantLayer.value=desired.value;setLayer();}
